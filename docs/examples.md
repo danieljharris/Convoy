@@ -1,22 +1,46 @@
 # Examples
 
+Shared migration JSON lives under `examples/migrations/` (`profile-1-to-2.json` and `profile-2-to-3.json`). C++ loads them from disk; Rust embeds the same files with `include_str!`.
+
 | Path | Description |
 |------|-------------|
-| `examples/migrations/device-0-to-1.json` | Standalone v0→v1 migration (schema-valid) |
-| `examples/cpp_v0_to_v1.cpp` | C++ `MigrationEngine` with `Result<void>` + `TRY_ASSIGN` |
-| `examples/cpp_v0_to_v1_try_expr.cpp` | Same flow using try-expression `TRY` (GCC/Clang build only) |
-| `examples/rust_v0_to_v1.rs` | Rust equivalent |
+| `examples/migrations/profile-1-to-2.json` | v1→v2: all built-in ops + RFC 6901 rename |
+| `examples/migrations/profile-2-to-3.json` | v2→v3: `move` + `conformance_inc` custom handler |
+| `examples/cpp_profile_chain.cpp` | C++ chain 1→3 with `TRY_ASSIGN` |
+| `examples/cpp_profile_chain_try_expr.cpp` | Same flow using try-expression `TRY` (GCC/Clang only) |
+| `examples/rust_profile_chain.rs` | Rust equivalent |
 
-Input document:
-
-```json
-{"version":0,"config":{"deviceMode":"basic","authenticationMode":"cardOnly"}}
-```
-
-Output after `0 → 1`:
+Input document (v1):
 
 ```json
-{"version":1,"config":{"passthrough":"card"}}
+{
+  "version": 1,
+  "profile": {
+    "displayName": "Alex",
+    "legacyTheme": "standard",
+    "accentHint": "warm",
+    "visitCount": 4
+  },
+  "prefs": {},
+  "extras": { "note~draft": true }
+}
 ```
 
-Register custom handlers before migrating when migrations reference `custom` ops (see `conformance/cases/custom_op_inc.json`).
+Output after `1 → 3`:
+
+```json
+{
+  "version": 3,
+  "profile": {
+    "displayName": "Alex",
+    "visitCount": 5,
+    "themePreset": "sunrise",
+    "label": "Alex",
+    "formatted": true
+  },
+  "settings": { "locale": "en-US" },
+  "extras": { "note-draft": true }
+}
+```
+
+Register custom handlers before migrating when migrations reference `custom` ops (see `conformance/cases/custom_op_inc.json` and the `conformance_inc` handler in conformance tests).

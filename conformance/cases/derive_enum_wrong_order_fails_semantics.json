@@ -4,8 +4,8 @@
   "toVersion": 1,
   "input": {
     "version": 0,
-    "deviceMode": "basic",
-    "authenticationMode": "cardOnly"
+    "legacyTheme": "standard",
+    "accentHint": "warm"
   },
   "migrations": [
     {
@@ -15,21 +15,18 @@
         {
           "op": "derive_enum",
           "inputs": {
-            "deviceMode": "/deviceMode",
-            "authenticationMode": "/authenticationMode"
+            "legacyTheme": "/legacyTheme",
+            "accentHint": "/accentHint"
           },
-          "output": "/authMethod",
+          "output": "/themePreset",
           "mapping": [
             {
-              "when": { "deviceMode": "basic" },
-              "value": "passthrough"
+              "when": { "legacyTheme": "standard" },
+              "value": "default"
             },
             {
-              "when": {
-                "deviceMode": "basic",
-                "authenticationMode": "cardOnly"
-              },
-              "value": "card"
+              "when": { "legacyTheme": "standard", "accentHint": "warm" },
+              "value": "sunrise"
             }
           ]
         }
@@ -38,8 +35,8 @@
   ],
   "expected": {
     "version": 1,
-    "deviceMode": "basic",
-    "authenticationMode": "cardOnly",
-    "authMethod": "passthrough"
+    "legacyTheme": "standard",
+    "accentHint": "warm",
+    "themePreset": "default"
   }
 }

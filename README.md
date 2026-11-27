@@ -33,31 +33,40 @@ Pointers use [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901) (`~0` / `
 
 ## Example migration
 
-`examples/migrations/device-0-to-1.json` is schema-valid reference data. Core step (v0 → v1):
+The reference scenario is a **user profile / settings document** evolving **v1 → v2 → v3**. Canonical migration JSON: [`examples/migrations/profile-1-to-2.json`](examples/migrations/profile-1-to-2.json) and [`examples/migrations/profile-2-to-3.json`](examples/migrations/profile-2-to-3.json) (shared byte-for-byte with conformance).
+
+v1 → v2 (excerpt — all built-in ops plus an RFC 6901 rename of `extras/note~draft`):
 
 ```json
 {
-  "fromVersion": 0,
-  "toVersion": 1,
-  "description": "Replace deviceMode/authenticationMode with passthrough",
+  "fromVersion": 1,
+  "toVersion": 2,
+  "description": "Normalize profile theme, prefs, and RFC 6901 key renames",
   "ops": [
     {
       "op": "derive_enum",
       "inputs": {
-        "deviceMode": "/config/deviceMode",
-        "authenticationMode": "/config/authenticationMode"
+        "legacyTheme": "/profile/legacyTheme",
+        "accentHint": "/profile/accentHint"
       },
-      "output": "/config/passthrough",
+      "output": "/profile/themePreset",
       "mapping": [
-        {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"}
+        {"when": {"legacyTheme": "standard", "accentHint": "warm"}, "value": "sunrise"},
+        {"when": {"legacyTheme": "standard"}, "value": "default"}
       ],
-      "default": "none"
+      "default": "classic"
     },
-    {"op": "remove", "path": "/config/deviceMode"},
-    {"op": "remove", "path": "/config/authenticationMode"}
+    {"op": "remove", "path": "/profile/legacyTheme"},
+    {"op": "remove", "path": "/profile/accentHint"},
+    {"op": "set_if_absent", "path": "/prefs/locale", "value": "en-US"},
+    {"op": "copy", "from": "/profile/displayName", "to": "/profile/label"},
+    {"op": "rename", "from": "/extras/note~0draft", "to": "/extras/note-draft"},
+    {"op": "set", "path": "/profile/formatted", "value": true}
   ]
 }
 ```
+
+v2 → v3 uses `move` and a registered `custom` handler (`conformance_inc` in tests). See [`docs/examples.md`](docs/examples.md) for full input/output.
 
 ### C++
 
@@ -70,26 +79,28 @@ using json_migrate::MigrationEngine;
 using result::Ok;
 using result::Result;
 
-Result<void> run() {
-  const Json migrations = Json::parse(/* load chain JSON */);
-  Json input{{"version", 0},
-             {"config", {{"deviceMode", "basic"}, {"authenticationMode", "cardOnly"}}}};
+Result<void> run(const Json& migrations) {
+  Json input{
+      {"version", 1},
+      {"profile",
+       {{"displayName", "Alex"},
+        {"legacyTheme", "standard"},
+        {"accentHint", "warm"},
+        {"visitCount", 4}}},
+      {"prefs", Json::object()},
+      {"extras", {{"note~draft", true}}}}};
 
   MigrationEngine engine;
-  engine.registerHandler("my_handler", [](Json& doc, const Json& op) -> json_migrate::MigrateResult<void> {
-    (void)doc;
-    (void)op;
-    return Ok();
-  });
+  engine.registerHandler("conformance_inc", /* see examples/cpp_profile_chain.cpp */);
 
   Json output;
-  TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 0, 1));
+  TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 1, 3));
   (void)output;
   return Ok();
 }
 ```
 
-Full programs: [`examples/cpp_v0_to_v1.cpp`](examples/cpp_v0_to_v1.cpp) (and [`examples/cpp_v0_to_v1_try_expr.cpp`](examples/cpp_v0_to_v1_try_expr.cpp) for GCC/Clang `TRY`).
+Full programs: [`examples/cpp_profile_chain.cpp`](examples/cpp_profile_chain.cpp) (loads the shared JSON files; [`examples/cpp_profile_chain_try_expr.cpp`](examples/cpp_profile_chain_try_expr.cpp) for GCC/Clang `TRY`).
 
 ### Rust
 
@@ -97,17 +108,25 @@ Full programs: [`examples/cpp_v0_to_v1.cpp`](examples/cpp_v0_to_v1.cpp) (and [`e
 use json_migrate::MigrationEngine;
 use serde_json::json;
 
-let migrations = json!(/* same JSON as C++ */);
+// include_str!("migrations/profile-1-to-2.json") + profile-2-to-3 — see examples/rust_profile_chain.rs
+let migrations = /* same JSON files as C++ */;
 let input = json!({
-    "version": 0,
-    "config": { "deviceMode": "basic", "authenticationMode": "cardOnly" }
+    "version": 1,
+    "profile": {
+        "displayName": "Alex",
+        "legacyTheme": "standard",
+        "accentHint": "warm",
+        "visitCount": 4
+    },
+    "prefs": {},
+    "extras": { "note~draft": true }
 });
 let engine = MigrationEngine::new();
-engine.register_handler("my_handler", |_doc, _op| Ok(()));
-let output = engine.migrate_atomic(&input, &migrations, 0, 1)?;
+engine.register_handler("conformance_inc", /* see examples/rust_profile_chain.rs */);
+let output = engine.migrate_atomic(&input, &migrations, 1, 3)?;
 ```
 
-See [`examples/rust_v0_to_v1.rs`](examples/rust_v0_to_v1.rs). The `json-migrate` crate lives under [`rust/json-migrate/`](rust/json-migrate/).
+See [`examples/rust_profile_chain.rs`](examples/rust_profile_chain.rs). The `json-migrate` crate lives under [`rust/json-migrate/`](rust/json-migrate/).
 
 **Shared format:** use the same migration JSON for C++ and Rust; [`conformance/cases/`](conformance/cases/) is the cross-language contract.
 

@@ -19,7 +19,7 @@ pub fn migration_to_version(migration: &Value) -> MigrateResult<i64> {
 pub fn load_migrations(migrations: &Value) -> MigrateResult<Vec<Value>> {
     migrations
         .as_array()
-        .map(|a| a.clone())
+        .cloned()
         .ok_or_else(|| MigrateError::new("migrations must be a JSON array"))
 }
 

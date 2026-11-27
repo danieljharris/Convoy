@@ -51,7 +51,7 @@ Each `mapping` element:
 
 ```json
 {
-  "when": { "deviceMode": "basic", "authenticationMode": "cardOnly" },
+  "when": { "legacyTheme": "standard", "accentHint": "warm" },
   "value": "card"
 }
 ```

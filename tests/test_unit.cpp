@@ -75,11 +75,11 @@ int main() {
 
   const Json shadow_op = Json::parse(R"({
     "op": "derive_enum",
-    "inputs": {"deviceMode": "/deviceMode"},
-    "output": "/authMethod",
+    "inputs": {"legacyTheme": "/legacyTheme"},
+    "output": "/themePreset",
     "mapping": [
-      {"when": {"deviceMode": "basic"}, "value": "passthrough"},
-      {"when": {"deviceMode": "basic"}, "value": "card"}
+      {"when": {"legacyTheme": "standard"}, "value": "default"},
+      {"when": {"legacyTheme": "standard"}, "value": "sunrise"}
     ]
   })");
   auto dup_when = json_migrate::validate_derive_enum_op(shadow_op, nullptr);
@@ -91,11 +91,11 @@ int main() {
       "toVersion": 1,
       "ops": [{
         "op": "derive_enum",
-        "inputs": {"deviceMode": "/deviceMode", "authenticationMode": "/authenticationMode"},
-        "output": "/authMethod",
+        "inputs": {"legacyTheme": "/legacyTheme", "accentHint": "/accentHint"},
+        "output": "/themePreset",
         "mapping": [
-          {"when": {"deviceMode": "basic"}, "value": "passthrough"},
-          {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"}
+          {"when": {"legacyTheme": "standard"}, "value": "default"},
+          {"when": {"legacyTheme": "standard", "accentHint": "warm"}, "value": "sunrise"}
         ]
       }]
     }

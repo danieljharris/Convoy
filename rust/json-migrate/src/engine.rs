@@ -146,35 +146,66 @@ mod tests {
     }
 
     #[test]
-    fn v0_to_v1_device_brief() {
+    fn profile_v1_to_v2_brief() {
         let migrations = json!([{
-            "fromVersion": 0,
-            "toVersion": 1,
-            "description": "Replace deviceMode/authenticationMode with passthrough",
+            "fromVersion": 1,
+            "toVersion": 2,
+            "description": "Normalize profile theme, prefs, and RFC 6901 key renames",
             "ops": [
                 {
                     "op": "derive_enum",
                     "inputs": {
-                        "deviceMode": "/config/deviceMode",
-                        "authenticationMode": "/config/authenticationMode"
+                        "legacyTheme": "/profile/legacyTheme",
+                        "accentHint": "/profile/accentHint"
                     },
-                    "output": "/config/passthrough",
-                    "mapping": [{
-                        "when": {"deviceMode": "basic", "authenticationMode": "cardOnly"},
-                        "value": "card"
-                    }],
-                    "default": "none"
+                    "output": "/profile/themePreset",
+                    "mapping": [
+                        {
+                            "when": {"legacyTheme": "standard", "accentHint": "warm"},
+                            "value": "sunrise"
+                        },
+                        {
+                            "when": {"legacyTheme": "standard"},
+                            "value": "default"
+                        }
+                    ],
+                    "default": "classic"
                 },
-                {"op": "remove", "path": "/config/deviceMode"},
-                {"op": "remove", "path": "/config/authenticationMode"}
+                {"op": "remove", "path": "/profile/legacyTheme"},
+                {"op": "remove", "path": "/profile/accentHint"},
+                {"op": "set_if_absent", "path": "/prefs/locale", "value": "en-US"},
+                {"op": "copy", "from": "/profile/displayName", "to": "/profile/label"},
+                {"op": "rename", "from": "/extras/note~0draft", "to": "/extras/note-draft"},
+                {"op": "set", "path": "/profile/formatted", "value": true}
             ]
         }]);
-        let input = json!({"version": 0, "config": {"deviceMode": "basic", "authenticationMode": "cardOnly"}});
+        let input = json!({
+            "version": 1,
+            "profile": {
+                "displayName": "Alex",
+                "legacyTheme": "standard",
+                "accentHint": "warm",
+                "visitCount": 4
+            },
+            "prefs": {},
+            "extras": {"note~draft": true}
+        });
         let engine = MigrationEngine::new();
-        let out = engine.migrate_atomic(&input, &migrations, 0, 1).unwrap();
+        let out = engine.migrate_atomic(&input, &migrations, 1, 2).unwrap();
         assert_eq!(
             out,
-            json!({"version": 1, "config": {"passthrough": "card"}})
+            json!({
+                "version": 2,
+                "profile": {
+                    "displayName": "Alex",
+                    "visitCount": 4,
+                    "themePreset": "sunrise",
+                    "label": "Alex",
+                    "formatted": true
+                },
+                "prefs": {"locale": "en-US"},
+                "extras": {"note-draft": true}
+            })
         );
     }
 }
