@@ -2,7 +2,7 @@
   "name": "cpp-result",
   "version": "0.1.0",
   "description": "Header-only C++20 Result types (slim vendored build for Convoy)",
-  "homepage": "https://github.com/danieljharris/cpp-result",
+  "homepage": "https://github.com/danieljharris/Cpp-Result",
   "license": "MIT",
   "supports": "!(uwp & arm)",
   "dependencies": [

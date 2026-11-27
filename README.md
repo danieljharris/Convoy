@@ -1,41 +1,65 @@
 # Convoy
 
-**Repository:** [daniel-harris/Convoy](https://cursor.com/codebase/daniel-harris/Convoy) (private)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Header-only **C++20** and **Rust** (`json-migrate` crate) libraries for versioned JSON document migrations using a shared JSON migration format (RFC6901 pointers, incremental version chains, validation, atomic failure).
+**Versioned JSON document migrations for C++20 and Rust** — one migration file format, RFC 6901 pointers, and matching runtimes on both sides.
 
-## Layout
+## Why Convoy
 
-| Path | Purpose |
-|------|---------|
-| `include/json_migrate/` | C++ public headers (`MigrationEngine`, validators, ops) |
-| `rust/json-migrate/` | Rust crate |
-| `schema/migration.schema.json` | JSON Schema for a single migration object |
-| `conformance/cases/` | Cross-language conformance fixtures |
-| `examples/migrations/` | Schema-valid example migration JSON |
-| `ports/json-migrate/` | vcpkg overlay port (+ `ports/cpp-result/`) |
-| `scripts/validate-migrations-schema.sh` | AJV validation for migration JSON |
-| `docs/` | Architecture, APIs, format, testing, packaging |
-| `third_party/cpp-result/` | Vendored cpp-result (`TRY_ASSIGN` / `TRY_STMT`; optional `TRY` in `examples/cpp_v0_to_v1_try_expr.cpp` on GCC/Clang) |
-| `third_party/nlohmann/` | Vendored `nlohmann/json` single header |
+Persisted JSON picks up schema drift: renamed fields, merged enums, defaults for new keys. Convoy keeps migrations as **data** (JSON arrays of steps) instead of ad‑hoc code paths, so C++ services and Rust tools can share the same chain, validate it up front, and apply it atomically.
 
-## `derive_enum` mapping order (important)
+Each step is a camelCase migration object (`fromVersion`, `toVersion`, `ops`). Document schema version lives at **`/version`** by default; `MigrationEngine` bumps it after each step — do not add manual `set` ops for version.
+
+## Features
+
+| Operation | Purpose |
+|-----------|---------|
+| `set` | Write `value` at RFC 6901 `path` |
+| `remove` | Delete the value at `path` |
+| `copy` | Copy from `from` to `to` |
+| `move` | Copy then remove `from` |
+| `rename` | Rename object keys / array slots (`from` → `to`) |
+| `set_if_absent` | Set `value` only when `path` does not resolve |
+| `derive_enum` | Decision table: read named inputs, write first matching `value` to `output` |
+| `custom` | Host-registered handler (`handler` name + optional `args`) |
+
+Pointers use [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901) (`~0` / `~1` escapes). Chains are plain JSON **arrays** of migration objects (no wrapper). Validation covers chain continuity, op shape, `derive_enum` shadowing, and registered custom handlers.
+
+## `derive_enum` mapping order
 
 `derive_enum` uses a **plain JSON array** of rules: each entry is `{"when": {...}, "value": ...}`.
 
-**Array order is significant.** Runners evaluate entries **top to bottom** in the order they appear in the file (RFC 8259 arrays are ordered). The **first** entry whose `when` matches the input values wins; nothing after it is considered.
+**Array order matters.** Runners walk the array **top to bottom**; the **first** entry whose `when` matches wins. Put **narrower rules before broader ones**. C++ and Rust preserve file order and never reorder entries.
 
-Put **more specific rules before more general ones.** If a broad rule appears first, it will match documents that should have used a narrower rule later in the list—those later entries become unreachable at runtime (the validator can warn about this).
+## Example migration
 
-C++ and Rust preserve JSON array order and **never reorder** mapping entries.
+`examples/migrations/device-0-to-1.json` is schema-valid reference data. Core step (v0 → v1):
 
-## Migration chain format
+```json
+{
+  "fromVersion": 0,
+  "toVersion": 1,
+  "description": "Replace deviceMode/authenticationMode with passthrough",
+  "ops": [
+    {
+      "op": "derive_enum",
+      "inputs": {
+        "deviceMode": "/config/deviceMode",
+        "authenticationMode": "/config/authenticationMode"
+      },
+      "output": "/config/passthrough",
+      "mapping": [
+        {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"}
+      ],
+      "default": "none"
+    },
+    {"op": "remove", "path": "/config/deviceMode"},
+    {"op": "remove", "path": "/config/authenticationMode"}
+  ]
+}
+```
 
-A **chain** is a JSON **array** of migration objects (no wrapper id). Each migration has camelCase `fromVersion`, `toVersion`, optional `description`, and `ops`.
-
-Document schema version lives at **`/version`** by default (configurable on `MigrationEngine`). The engine sets `/version` to each step's `toVersion` **after** ops run—do not add manual `set` ops for version.
-
-## v0 → v1 example (C++)
+### C++
 
 ```cpp
 #include <json_migrate/json_migrate.hpp>
@@ -47,34 +71,17 @@ using result::Ok;
 using result::Result;
 
 Result<void> run() {
-  const Json migrations = Json::parse(R"([
-    {
-      "fromVersion": 0,
-      "toVersion": 1,
-      "description": "Replace deviceMode/authenticationMode with passthrough",
-      "ops": [
-        {
-          "op": "derive_enum",
-          "inputs": {
-            "deviceMode": "/config/deviceMode",
-            "authenticationMode": "/config/authenticationMode"
-          },
-          "output": "/config/passthrough",
-          "mapping": [
-            {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"}
-          ],
-          "default": "none"
-        },
-        {"op": "remove", "path": "/config/deviceMode"},
-        {"op": "remove", "path": "/config/authenticationMode"}
-      ]
-    }
-  ])");
-
+  const Json migrations = Json::parse(/* load chain JSON */);
   Json input{{"version", 0},
              {"config", {{"deviceMode", "basic"}, {"authenticationMode", "cardOnly"}}}};
 
   MigrationEngine engine;
+  engine.registerHandler("my_handler", [](Json& doc, const Json& op) -> json_migrate::MigrateResult<void> {
+    (void)doc;
+    (void)op;
+    return Ok();
+  });
+
   Json output;
   TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 0, 1));
   (void)output;
@@ -82,29 +89,87 @@ Result<void> run() {
 }
 ```
 
-Custom operations register with `engine.registerHandler("my_handler", fn)`; migration JSON uses `"handler": "my_handler"` on `custom` ops.
+Full programs: [`examples/cpp_v0_to_v1.cpp`](examples/cpp_v0_to_v1.cpp) (and [`examples/cpp_v0_to_v1_try_expr.cpp`](examples/cpp_v0_to_v1_try_expr.cpp) for GCC/Clang `TRY`).
 
-See `examples/cpp_v0_to_v1.cpp`. GCC/Clang try-expression `TRY` variant: `examples/cpp_v0_to_v1_try_expr.cpp` (built when the compiler is GNU or Clang).
-
-## v0 → v1 example (Rust)
+### Rust
 
 ```rust
 use json_migrate::MigrationEngine;
 use serde_json::json;
 
-let migrations = json!(/* same ops as C++ */);
+let migrations = json!(/* same JSON as C++ */);
 let input = json!({
     "version": 0,
     "config": { "deviceMode": "basic", "authenticationMode": "cardOnly" }
 });
 let engine = MigrationEngine::new();
-// engine.register_handler("my_handler", |doc, op| { ... })?;
+engine.register_handler("my_handler", |_doc, _op| Ok(()));
 let output = engine.migrate_atomic(&input, &migrations, 0, 1)?;
 ```
 
-See `examples/rust_v0_to_v1.rs` and `rust/json-migrate`.
+See [`examples/rust_v0_to_v1.rs`](examples/rust_v0_to_v1.rs). The `json-migrate` crate lives under [`rust/json-migrate/`](rust/json-migrate/).
 
-## Build & test
+**Shared format:** use the same migration JSON for C++ and Rust; [`conformance/cases/`](conformance/cases/) is the cross-language contract.
+
+## Installation
+
+### C++ (header-only, C++20, nlohmann/json)
+
+**In-tree build** (default — vendored [`third_party/cpp-result/`](third_party/cpp-result/) and [`third_party/nlohmann/`](third_party/nlohmann/)):
+
+```bash
+cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13
+cmake --build build
+target_link_libraries(myapp PRIVATE json-migrate::json-migrate)
+```
+
+**CMake FetchContent** (pin refs you trust):
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(cpp-result
+  GIT_REPOSITORY https://github.com/danieljharris/Cpp-Result.git
+  GIT_TAG main)
+FetchContent_Declare(nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG v3.11.3)
+FetchContent_MakeAvailable(cpp-result nlohmann_json)
+# Add Convoy include + link json-migrate::json-migrate from your subdirectory or install tree.
+```
+
+Upstream [Cpp-Result](https://github.com/danieljharris/Cpp-Result) is the canonical home for the `result` headers Convoy uses via `TRY_ASSIGN` / `Result<T>`.
+
+**vcpkg overlay** — see [`docs/vcpkg.md`](docs/vcpkg.md) and [`ports/json-migrate/`](ports/json-migrate/). The overlay installs vendored `cpp-result` from this repo; set `JSON_MIGRATE_USE_VCPKG_DEPS=ON` to consume registry `nlohmann-json` and the overlay `cpp-result` port.
+
+### Rust
+
+The crate is **not** on crates.io yet. Depend on the Git repo (crate path in the monorepo):
+
+```toml
+[dependencies]
+json-migrate = { git = "https://github.com/danieljharris/Convoy", path = "rust/json-migrate" }
+serde_json = "1"
+```
+
+Publishing notes: [`docs/crates-io.md`](docs/crates-io.md).
+
+## Documentation
+
+| Topic | Guide |
+|-------|--------|
+| Architecture | [`docs/architecture.md`](docs/architecture.md) |
+| Migration JSON format | [`docs/format.md`](docs/format.md) |
+| C++ API | [`docs/cpp-api.md`](docs/cpp-api.md) |
+| Rust API | [`docs/rust-api.md`](docs/rust-api.md) |
+| Validation | [`docs/validation-strategy.md`](docs/validation-strategy.md) |
+| Custom ops | [`docs/extension-strategy.md`](docs/extension-strategy.md) |
+| Examples | [`docs/examples.md`](docs/examples.md) |
+| Testing | [`docs/testing.md`](docs/testing.md) |
+| vcpkg | [`docs/vcpkg.md`](docs/vcpkg.md) |
+
+JSON Schema: [`schema/migration.schema.json`](schema/migration.schema.json).
+
+## Build and test
 
 ```bash
 cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13
@@ -116,8 +181,29 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
-CMake exports `json-migrate::json-migrate` (see `tests/install_smoke/`).
+Details: [`docs/testing.md`](docs/testing.md). CI runs GCC, Clang, Rust, and vcpkg overlay jobs (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
+## Repository layout
+
+| Path | Purpose |
+|------|---------|
+| `include/json_migrate/` | C++ public headers |
+| `rust/json-migrate/` | Rust crate |
+| `conformance/cases/` | Shared cross-language fixtures |
+| `examples/migrations/` | Example migration JSON |
+| `ports/` | vcpkg overlay ports |
+| `scripts/validate-migrations-schema.sh` | AJV check for migration JSON |
+
+## Contributing
+
+Open a pull request against [`main`](https://github.com/danieljharris/Convoy) with:
+
+- C++ and Rust conformance updates when migration semantics change
+- `scripts/validate-migrations-schema.sh` passing for any new example JSON
+- Matching `cargo test` and `ctest` on the same commit
+
+Related libraries (separate repos): [jsonable](https://github.com/danieljharris/jsonable), [Cpp-Result](https://github.com/danieljharris/Cpp-Result), [Classy](https://github.com/danieljharris/Classy), [cpp-devcontainer](https://github.com/danieljharris/cpp-devcontainer).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [`LICENSE`](LICENSE).
