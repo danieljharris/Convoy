@@ -115,6 +115,6 @@ int main() {
   if (failures != 0) {
     return 1;
   }
-  std::cout << "test_unit: " << 6 << " checks ok\n";
+  std::cout << "test_unit: 10 checks ok\n";
   return 0;
 }
