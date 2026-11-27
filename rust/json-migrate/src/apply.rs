@@ -3,6 +3,7 @@ use crate::derive_enum::apply_derive_enum;
 use crate::error::{MigrateError, MigrateResult};
 use crate::pointer;
 use serde_json::Value;
+
 pub fn apply_op(doc: &mut Value, op: &Value) -> MigrateResult<()> {
     let kind = op
         .get("op")
@@ -73,25 +74,25 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> MigrateResult<()> {
         }
         "derive_enum" => apply_derive_enum(doc, op),
         "custom" => {
-            let name = op
-                .get("name")
+            let handler = op
+                .get("handler")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("custom missing name"))?;
-            custom_ops().read().unwrap().get(name).ok_or_else(|| {
-                MigrateError::new(format!("unknown custom op: {name}")).with_op(kind)
+                .ok_or_else(|| MigrateError::new("custom missing handler"))?;
+            custom_ops().read().unwrap().get(handler).ok_or_else(|| {
+                MigrateError::new(format!("unknown custom op handler: {handler}")).with_op(kind)
             })?(doc, op)
         }
         _ => Err(MigrateError::new(format!("unknown op: {kind}")).with_op(kind)),
     }
 }
 
-pub fn apply_migration_doc(mut doc: Value, migration: &Value) -> MigrateResult<Value> {
+pub fn apply_migration_ops(doc: &mut Value, migration: &Value) -> MigrateResult<()> {
     let ops = migration
         .get("ops")
         .and_then(Value::as_array)
         .ok_or_else(|| MigrateError::new("migration.ops must be array"))?;
     for op in ops {
-        apply_op(&mut doc, op)?;
+        apply_op(doc, op)?;
     }
-    Ok(doc)
+    Ok(())
 }

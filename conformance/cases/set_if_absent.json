@@ -1,22 +1,17 @@
 {
   "name": "set_if_absent",
-  "from_version": 0,
-  "to_version": 1,
-  "input": { "schema_version": 0, "tags": ["a"] },
-  "chain": {
-    "chain_id": "sia",
-    "migrations": [
-      {
-        "id": "m0-1",
-        "from_version": 0,
-        "to_version": 1,
-        "ops": [
-          { "op": "set_if_absent", "path": "/tags", "value": ["default"] },
-          { "op": "set_if_absent", "path": "/label", "value": "prod" },
-          { "op": "set", "path": "/schema_version", "value": 1 }
-        ]
-      }
-    ]
-  },
-  "expected": { "schema_version": 1, "tags": ["a"], "label": "prod" }
+  "fromVersion": 0,
+  "toVersion": 1,
+  "input": { "version": 0, "tags": ["a"] },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [
+        { "op": "set_if_absent", "path": "/tags", "value": ["default"] },
+        { "op": "set_if_absent", "path": "/label", "value": "prod" }
+      ]
+    }
+  ],
+  "expected": { "version": 1, "tags": ["a"], "label": "prod" }
 }

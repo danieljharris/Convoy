@@ -1,22 +1,18 @@
 {
   "name": "atomic_failure",
-  "from_version": 0,
-  "to_version": 1,
+  "fromVersion": 0,
+  "toVersion": 1,
   "expect_error": true,
-  "input": { "schema_version": 0, "x": 1 },
-  "chain": {
-    "chain_id": "fail",
-    "migrations": [
-      {
-        "id": "m0-1",
-        "from_version": 0,
-        "to_version": 1,
-        "ops": [
-          { "op": "set", "path": "/schema_version", "value": 1 },
-          { "op": "remove", "path": "/missing" }
-        ]
-      }
-    ]
-  },
-  "expected": { "schema_version": 0, "x": 1 }
+  "input": { "version": 0, "x": 1 },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [
+        { "op": "set", "path": "/x", "value": 2 },
+        { "op": "remove", "path": "/missing" }
+      ]
+    }
+  ],
+  "expected": { "version": 0, "x": 1 }
 }

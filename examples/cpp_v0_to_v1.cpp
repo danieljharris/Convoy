@@ -4,45 +4,63 @@
 #include <result/result.hpp>
 
 using json_migrate::Json;
+using json_migrate::MigrationEngine;
 using result::Result;
+#if RESULT_TRY_EXPRESSION
 using result::TRY;
+#else
+using result::TRY_ASSIGN;
+#endif
 
-int main() {
-  Json chain = Json::parse(R"({
-    "chain_id": "device",
-    "migrations": [{
-      "id": "device-0-to-1",
-      "from_version": 0,
-      "to_version": 1,
+Result<void> run_example() {
+  const Json migrations = Json::parse(R"([
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "description": "Replace deviceMode/authenticationMode with passthrough",
       "ops": [
         {
           "op": "derive_enum",
           "inputs": {
-            "deviceMode": "/deviceMode",
-            "authenticationMode": "/authenticationMode"
+            "deviceMode": "/config/deviceMode",
+            "authenticationMode": "/config/authenticationMode"
           },
-          "output": "/authMethod",
+          "output": "/config/passthrough",
           "mapping": [
-            {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"},
-            {"when": {"deviceMode": "basic"}, "value": "passthrough"}
+            {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"}
           ],
-          "default": "unknown"
+          "default": "none"
         },
-        {"op": "set", "path": "/schema_version", "value": 1}
+        {"op": "remove", "path": "/config/deviceMode"},
+        {"op": "remove", "path": "/config/authenticationMode"}
       ]
-    }]
-  })");
+    }
+  ])");
 
-  Json input{{"schema_version", 0}, {"deviceMode", "basic"}, {"authenticationMode", "cardOnly"}};
+  Json input{{"version", 0},
+             {"config", Json{{"deviceMode", "basic"}, {"authenticationMode", "cardOnly"}}}};
   const Json snapshot = input;
+  MigrationEngine engine;
 
 #if RESULT_TRY_EXPRESSION
-  Json output = TRY(json_migrate::migrate_chain_atomic(input, chain, 0, 1));
+  Json output = TRY(engine.migrateAtomic(input, migrations, 0, 1));
 #else
   Json output{};
-  TRY_ASSIGN(output, json_migrate::migrate_chain_atomic(input, chain, 0, 1));
+  TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 0, 1));
 #endif
 
   std::cout << output.dump(2) << '\n';
-  return input == snapshot ? 0 : 2;
+  if (input != snapshot) {
+    return result::Error("input was mutated");
+  }
+  return {};
+}
+
+int main() {
+  auto outcome = run_example();
+  if (outcome.isError()) {
+    std::cerr << outcome.error().message << '\n';
+    return 1;
+  }
+  return 0;
 }

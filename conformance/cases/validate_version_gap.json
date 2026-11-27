@@ -1,0 +1,12 @@
+{
+  "name": "validate_version_gap",
+  "validate_only": true,
+  "expect_error": true,
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 2,
+      "ops": []
+    }
+  ]
+}

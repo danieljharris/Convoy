@@ -6,14 +6,14 @@ Header-only **C++20** and **Rust** libraries for versioned JSON document migrati
 
 | Path | Purpose |
 |------|---------|
-| `include/json_migrate/` | C++ public headers |
+| `include/json_migrate/` | C++ public headers (`MigrationEngine`, validators, ops) |
 | `rust/json-migrate/` | Rust crate |
-| `schema/migration.schema.json` | JSON Schema for migrations |
+| `schema/migration.schema.json` | JSON Schema for a single migration object |
 | `conformance/cases/` | Cross-language conformance fixtures |
 | `examples/migrations/` | Schema-valid example migration JSON |
 | `ports/json-migrate/` | vcpkg overlay port (+ `ports/cpp-result/`) |
 | `scripts/validate-migrations-schema.sh` | AJV validation for migration JSON |
-| `docs/` | Format, validation, architecture, extensions |
+| `docs/` | Architecture, APIs, format, testing, packaging |
 | `third_party/cpp-result/` | Vendored `cpp-result` (slim; `TRY` / `TRY_ASSIGN` / `TRY_STMT`) |
 | `third_party/nlohmann/` | Vendored `nlohmann/json` single header |
 
@@ -25,22 +25,13 @@ Header-only **C++20** and **Rust** libraries for versioned JSON document migrati
 
 Put **more specific rules before more general ones.** If a broad rule appears first, it will match documents that should have used a narrower rule later in the list—those later entries become unreachable at runtime (the validator can warn about this).
 
-```json
-"mapping": [
-  {
-    "when": { "deviceMode": "basic", "authenticationMode": "cardOnly" },
-    "value": "card"
-  },
-  {
-    "when": { "deviceMode": "basic" },
-    "value": "passthrough"
-  }
-]
-```
-
-For `deviceMode: "basic"` and `authenticationMode: "cardOnly"`, the first line yields `"card"`. Reversing the two entries would incorrectly yield `"passthrough"`.
-
 C++ and Rust preserve JSON array order and **never reorder** mapping entries.
+
+## Migration chain format
+
+A **chain** is a JSON **array** of migration objects (no wrapper id). Each migration has camelCase `fromVersion`, `toVersion`, optional `description`, and `ops`.
+
+Document schema version lives at **`/version`** by default (configurable on `MigrationEngine`). The engine sets `/version` to each step's `toVersion` **after** ops run—do not add manual `set` ops for version.
 
 ## v0 → v1 example (C++)
 
@@ -49,60 +40,71 @@ C++ and Rust preserve JSON array order and **never reorder** mapping entries.
 #include <result/result.hpp>
 
 using json_migrate::Json;
+using json_migrate::MigrationEngine;
+using result::Result;
+#if RESULT_TRY_EXPRESSION
+using result::TRY;
+#else
+using result::TRY_ASSIGN;
+#endif
 
-int main() {
-  Json chain = Json::parse(R"({
-    "chain_id": "device",
-    "migrations": [{
-      "id": "device-0-to-1",
-      "from_version": 0,
-      "to_version": 1,
+Result<void> run() {
+  const Json migrations = Json::parse(R"([
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "description": "Replace deviceMode/authenticationMode with passthrough",
       "ops": [
         {
           "op": "derive_enum",
           "inputs": {
-            "deviceMode": "/deviceMode",
-            "authenticationMode": "/authenticationMode"
+            "deviceMode": "/config/deviceMode",
+            "authenticationMode": "/config/authenticationMode"
           },
-          "output": "/authMethod",
+          "output": "/config/passthrough",
           "mapping": [
-            {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"},
-            {"when": {"deviceMode": "basic"}, "value": "passthrough"}
+            {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"}
           ],
-          "default": "unknown"
+          "default": "none"
         },
-        {"op": "set", "path": "/schema_version", "value": 1}
+        {"op": "remove", "path": "/config/deviceMode"},
+        {"op": "remove", "path": "/config/authenticationMode"}
       ]
-    }]
-  })");
+    }
+  ])");
 
-  Json input{{"schema_version", 0}, {"deviceMode", "basic"}, {"authenticationMode", "cardOnly"}};
+  Json input{{"version", 0},
+             {"config", {{"deviceMode", "basic"}, {"authenticationMode", "cardOnly"}}}};
 
+  MigrationEngine engine;
 #if RESULT_TRY_EXPRESSION
-  Json output = TRY(json_migrate::migrate_chain_atomic(input, chain, 0, 1));
+  Json output = TRY(engine.migrateAtomic(input, migrations, 0, 1));
 #else
   Json output{};
-  TRY_ASSIGN(output, json_migrate::migrate_chain_atomic(input, chain, 0, 1));
+  TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 0, 1));
 #endif
   (void)output;
+  return {};
 }
 ```
+
+Custom operations register with `engine.registerHandler("my_handler", fn)`; migration JSON uses `"handler": "my_handler"` on `custom` ops.
 
 See `examples/cpp_v0_to_v1.cpp`.
 
 ## v0 → v1 example (Rust)
 
 ```rust
-use json_migrate::migrate_chain_atomic;
+use json_migrate::MigrationEngine;
 use serde_json::json;
 
-let chain = json!({ /* same migration chain as C++ */ });
+let migrations = json!(/* same ops as C++ */);
 let input = json!({
-    "schema_version": 0,
-    "deviceMode": "basic",
-    "authenticationMode": "cardOnly"
+    "version": 0,
+    "config": { "deviceMode": "basic", "authenticationMode": "cardOnly" }
 });
-let output = migrate_chain_atomic(&input, &chain, 0, 1)?;
+let engine = MigrationEngine::new();
+let output = engine.migrate_atomic(&input, &migrations, 0, 1)?;
 ```
 
 See `examples/rust_v0_to_v1.rs` and `rust/json-migrate`.

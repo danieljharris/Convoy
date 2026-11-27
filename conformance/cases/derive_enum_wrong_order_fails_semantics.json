@@ -1,48 +1,43 @@
 {
   "name": "derive_enum_wrong_order_fails_semantics",
-  "from_version": 0,
-  "to_version": 1,
+  "fromVersion": 0,
+  "toVersion": 1,
   "input": {
-    "schema_version": 0,
+    "version": 0,
     "deviceMode": "basic",
     "authenticationMode": "cardOnly"
   },
-  "chain": {
-    "chain_id": "wrong-order",
-    "migrations": [
-      {
-        "id": "wrong-order-0-to-1",
-        "from_version": 0,
-        "to_version": 1,
-        "ops": [
-          {
-            "op": "derive_enum",
-            "inputs": {
-              "deviceMode": "/deviceMode",
-              "authenticationMode": "/authenticationMode"
-            },
-            "output": "/authMethod",
-            "mapping": [
-              {
-                "when": { "deviceMode": "basic" },
-                "value": "passthrough"
-              },
-              {
-                "when": {
-                  "deviceMode": "basic",
-                  "authenticationMode": "cardOnly"
-                },
-                "value": "card"
-              }
-            ]
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [
+        {
+          "op": "derive_enum",
+          "inputs": {
+            "deviceMode": "/deviceMode",
+            "authenticationMode": "/authenticationMode"
           },
-          { "op": "set", "path": "/schema_version", "value": 1 }
-        ]
-      }
-    ]
-  },
+          "output": "/authMethod",
+          "mapping": [
+            {
+              "when": { "deviceMode": "basic" },
+              "value": "passthrough"
+            },
+            {
+              "when": {
+                "deviceMode": "basic",
+                "authenticationMode": "cardOnly"
+              },
+              "value": "card"
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "expected": {
-    "schema_version": 1,
+    "version": 1,
     "deviceMode": "basic",
     "authenticationMode": "cardOnly",
     "authMethod": "passthrough"

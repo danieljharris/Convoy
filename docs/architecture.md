@@ -1,43 +1,24 @@
 # Architecture
 
-Convoy separates **format** (JSON migrations + schema), **runtime** (C++ headers + Rust crate), and **conformance** (shared fixtures).
+Convoy separates **format** (JSON migration objects + schema), **runtime** (C++ headers and Rust crate), and **conformance** (shared fixtures under `conformance/cases/`).
 
-## Data flow
+## Components
 
-```mermaid
-flowchart LR
-  Chain[Migration chain JSON] --> Plan[plan_chain]
-  Plan --> Steps[Ordered migrations]
-  Steps --> Apply[apply_migration_doc]
-  Apply --> Ops[apply_op per op]
-  Ops --> Doc[Mutated document]
-```
+| Layer | Responsibility |
+|-------|----------------|
+| `schema/migration.schema.json` | Documents required migration shape and op variants |
+| `include/json_migrate/` | Header-only C++ engine, validators, RFC6901 pointer ops |
+| `rust/json-migrate/` | Mirror semantics in Rust |
+| `conformance/cases/` | Executable contract between implementations |
 
-- **plan_chain** selects migrations from `from_version` to `to_version` with single-version hops only (no downgrade).
-- **apply_migration_doc** runs migration `ops` in array order.
-- **migrate_chain_atomic** clones input for callers who keep the original document immutable on failure.
+## Execution flow
 
-## `derive_enum` semantics
+1. **Validate** the migration array (structure, version gaps, cycles, unreachable steps, registered custom handlers).
+2. **Plan** single-step hops from `fromVersion` to `toVersion`.
+3. For each migration: apply `ops` in order, then set document version at `/version` (or configured path) to `toVersion`.
 
-Mapping is a JSON array of `{ "when", "value" }` objects. Both C++ (`nlohmann::json`) and Rust (`serde_json`) iterate the array in **serialized order** without sorting. Precedence is **first match wins** (top to bottom). This matches RFC 8259’s ordered array model.
+Atomic APIs clone input first; failures leave the caller's original JSON unchanged.
 
-## Languages
+## Version pointer
 
-| Component | C++ | Rust |
-|-----------|-----|------|
-| Pointers | `pointer.hpp` | `pointer.rs` |
-| Ops | `apply.hpp` | `apply.rs` |
-| `derive_enum` | `derive_enum.hpp` | `derive_enum.rs` |
-| Validation | `validate.hpp` | `validate.rs` |
-| Custom ops | Registry in `custom_ops.hpp` | `custom.rs` |
-
-Both implementations share semantics enforced by `conformance/cases/*.json`.
-
-## Error model
-
-C++ uses vendored **cpp-result** (`Result<T, MigrateError>`). Rust uses `MigrateResult<T>` with optional `op` and `pointer` context. Validation errors use plain messages; apply errors attach context for debugging.
-
-## Extension points
-
-- **custom** ops: host registers handlers by name.
-- Schema and docs in `docs/extensions.md` describe format evolution.
+Schema version is not an op. `MigrationEngine` writes the pointer after each successful step so migrations stay declarative and identical across languages.

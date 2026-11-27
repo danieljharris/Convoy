@@ -1,24 +1,19 @@
 {
   "name": "chain_v0_v2",
-  "from_version": 0,
-  "to_version": 2,
-  "input": { "schema_version": 0, "n": 1 },
-  "chain": {
-    "chain_id": "multi",
-    "migrations": [
-      {
-        "id": "m0-1",
-        "from_version": 0,
-        "to_version": 1,
-        "ops": [{ "op": "set", "path": "/n", "value": 2 }, { "op": "set", "path": "/schema_version", "value": 1 }]
-      },
-      {
-        "id": "m1-2",
-        "from_version": 1,
-        "to_version": 2,
-        "ops": [{ "op": "set", "path": "/n", "value": 3 }, { "op": "set", "path": "/schema_version", "value": 2 }]
-      }
-    ]
-  },
-  "expected": { "schema_version": 2, "n": 3 }
+  "fromVersion": 0,
+  "toVersion": 2,
+  "input": { "version": 0, "n": 1 },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [{ "op": "set", "path": "/n", "value": 2 }]
+    },
+    {
+      "fromVersion": 1,
+      "toVersion": 2,
+      "ops": [{ "op": "set", "path": "/n", "value": 3 }]
+    }
+  ],
+  "expected": { "version": 2, "n": 3 }
 }

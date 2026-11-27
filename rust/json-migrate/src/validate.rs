@@ -1,10 +1,12 @@
-use crate::chain::load_chain_migrations;
+use crate::chain::{migration_from_version, migration_to_version};
+use crate::custom::MigrationRegistry;
 use crate::derive_enum::validate_derive_enum_op;
 use crate::error::{MigrateError, MigrateResult};
 use serde_json::Value;
+use std::collections::{BTreeSet, HashMap};
 
 pub fn validate_migration_shape(migration: &Value) -> MigrateResult<()> {
-    for key in ["id", "from_version", "to_version", "ops"] {
+    for key in ["fromVersion", "toVersion", "ops"] {
         if migration.get(key).is_none() {
             return Err(MigrateError::new(format!("migration missing '{key}'")));
         }
@@ -22,6 +24,9 @@ fn validate_op_shape(op: &Value) -> MigrateResult<()> {
         .ok_or_else(|| MigrateError::new("op must contain op"))?;
     if kind == "derive_enum" {
         validate_derive_enum_op(op, false)?;
+    }
+    if kind == "custom" && op.get("handler").is_none() {
+        return Err(MigrateError::new("custom op missing handler"));
     }
     Ok(())
 }
@@ -42,59 +47,85 @@ pub fn validate_migration(migration: &Value) -> MigrateResult<Vec<String>> {
     Ok(warnings)
 }
 
-pub fn validate_chain(chain: &Value) -> MigrateResult<()> {
-    if !chain.is_object() {
-        return Err(MigrateError::new("chain must be object"));
+pub fn validate_custom_handlers(migration: &Value) -> MigrateResult<()> {
+    let ops = migration
+        .get("ops")
+        .and_then(Value::as_array)
+        .ok_or_else(|| MigrateError::new("migration.ops must be array"))?;
+    for op in ops {
+        if op.get("op").and_then(Value::as_str) != Some("custom") {
+            continue;
+        }
+        let handler = op
+            .get("handler")
+            .and_then(Value::as_str)
+            .ok_or_else(|| MigrateError::new("custom op missing handler"))?;
+        if !MigrationRegistry::contains(handler) {
+            return Err(MigrateError::new(format!("missing handler: {handler}")));
+        }
     }
-    if chain.get("chain_id").is_none() {
-        return Err(MigrateError::new("chain missing chain_id"));
-    }
-    let migrations = load_chain_migrations(chain)?;
-    for migration in migrations {
-        validate_migration(&migration)?;
-        let from_v = migration
-            .get("from_version")
-            .and_then(Value::as_i64)
-            .ok_or_else(|| MigrateError::new("migration missing from_version"))?;
-        let to_v = migration
-            .get("to_version")
-            .and_then(Value::as_i64)
-            .ok_or_else(|| MigrateError::new("migration missing to_version"))?;
+    Ok(())
+}
+
+pub fn validate_migrations_structure(migrations: &Value) -> MigrateResult<()> {
+    let arr = migrations
+        .as_array()
+        .ok_or_else(|| MigrateError::new("migrations must be array"))?;
+    let mut from_to: HashMap<i64, i64> = HashMap::new();
+    let mut from_versions = BTreeSet::new();
+    for migration in arr {
+        validate_migration(migration)?;
+        let from_v = migration_from_version(migration)?;
+        let to_v = migration_to_version(migration)?;
         if to_v != from_v + 1 {
-            let id = migration.get("id").and_then(Value::as_str).unwrap_or("?");
             return Err(MigrateError::new(format!(
-                "migration '{id}' must advance by 1 ({from_v} -> {to_v})"
+                "version gap: migration must advance by 1 ({from_v} -> {to_v})"
+            )));
+        }
+        if from_to.contains_key(&from_v) {
+            return Err(MigrateError::new(format!(
+                "cycle: duplicate migration fromVersion {from_v}"
+            )));
+        }
+        from_to.insert(from_v, to_v);
+        from_versions.insert(from_v);
+    }
+    if from_versions.is_empty() {
+        return Ok(());
+    }
+    let min_from = *from_versions.iter().next().unwrap();
+    let mut cursor = min_from;
+    let mut reachable = BTreeSet::new();
+    while let Some(&next) = from_to.get(&cursor) {
+        reachable.insert(cursor);
+        cursor = next;
+    }
+    for orphan in from_versions {
+        if !reachable.contains(&orphan) {
+            return Err(MigrateError::new(format!(
+                "unreachable migration fromVersion {orphan}"
             )));
         }
     }
     Ok(())
 }
 
-pub fn validate_chain_with_warnings(chain: &Value) -> MigrateResult<Vec<String>> {
-    if !chain.is_object() {
-        return Err(MigrateError::new("chain must be object"));
+pub fn validate_migrations(migrations: &Value) -> MigrateResult<()> {
+    validate_migrations_structure(migrations)?;
+    let arr = migrations.as_array().unwrap();
+    for migration in arr {
+        validate_custom_handlers(migration)?;
     }
-    if chain.get("chain_id").is_none() {
-        return Err(MigrateError::new("chain missing chain_id"));
-    }
-    let migrations = load_chain_migrations(chain)?;
+    Ok(())
+}
+
+pub fn validate_migrations_with_warnings(migrations: &Value) -> MigrateResult<Vec<String>> {
+    validate_migrations_structure(migrations)?;
     let mut all = Vec::new();
-    for migration in &migrations {
+    let arr = migrations.as_array().unwrap();
+    for migration in arr {
         all.extend(validate_migration(migration)?);
-        let from_v = migration
-            .get("from_version")
-            .and_then(Value::as_i64)
-            .ok_or_else(|| MigrateError::new("migration missing from_version"))?;
-        let to_v = migration
-            .get("to_version")
-            .and_then(Value::as_i64)
-            .ok_or_else(|| MigrateError::new("migration missing to_version"))?;
-        if to_v != from_v + 1 {
-            let id = migration.get("id").and_then(Value::as_str).unwrap_or("?");
-            return Err(MigrateError::new(format!(
-                "migration '{id}' must advance by 1 ({from_v} -> {to_v})"
-            )));
-        }
+        validate_custom_handlers(migration)?;
     }
     Ok(all)
 }

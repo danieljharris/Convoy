@@ -1,0 +1,18 @@
+{
+  "name": "validate_missing_handler",
+  "validate_only": true,
+  "expect_error": true,
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [
+        {
+          "op": "custom",
+          "handler": "not_registered",
+          "args": {}
+        }
+      ]
+    }
+  ]
+}

@@ -69,18 +69,21 @@ inline MigrateResult<void> apply_op(Json& doc, const Json& op) {
     return apply_derive_enum(doc, op);
   }
   if (kind == "custom") {
-    const std::string name = op.at("name").get<std::string>();
+    if (!op.contains("handler")) {
+      return migrate_fail<void>("custom op missing handler", kind);
+    }
+    const std::string handler = op.at("handler").get<std::string>();
     const auto& registry = custom_op_registry();
-    const auto it = registry.find(name);
+    const auto it = registry.find(handler);
     if (it == registry.end()) {
-      return migrate_fail<void>("unknown custom op: " + name, kind);
+      return migrate_fail<void>("unknown custom op handler: " + handler, kind);
     }
     return it->second(doc, op);
   }
   return migrate_fail<void>("unknown op: " + kind, kind);
 }
 
-inline Result<Json> apply_migration_doc(Json doc, const Json& migration) {
+inline Result<Json> apply_migration_ops(Json& doc, const Json& migration) {
   if (!migration.is_object()) {
     return Error("migration must be an object");
   }

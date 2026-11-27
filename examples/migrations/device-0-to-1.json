@@ -1,15 +1,15 @@
 {
-  "id": "device-0-to-1",
-  "from_version": 0,
-  "to_version": 1,
+  "fromVersion": 0,
+  "toVersion": 1,
+  "description": "Replace deviceMode/authenticationMode with passthrough",
   "ops": [
     {
       "op": "derive_enum",
       "inputs": {
-        "deviceMode": "/deviceMode",
-        "authenticationMode": "/authenticationMode"
+        "deviceMode": "/config/deviceMode",
+        "authenticationMode": "/config/authenticationMode"
       },
-      "output": "/authMethod",
+      "output": "/config/passthrough",
       "mapping": [
         {
           "when": {
@@ -17,14 +17,11 @@
             "authenticationMode": "cardOnly"
           },
           "value": "card"
-        },
-        {
-          "when": { "deviceMode": "basic" },
-          "value": "passthrough"
         }
       ],
-      "default": "unknown"
+      "default": "none"
     },
-    { "op": "set", "path": "/schema_version", "value": 1 }
+    { "op": "remove", "path": "/config/deviceMode" },
+    { "op": "remove", "path": "/config/authenticationMode" }
   ]
 }

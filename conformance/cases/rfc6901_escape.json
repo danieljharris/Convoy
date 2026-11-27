@@ -1,22 +1,17 @@
 {
   "name": "rfc6901_escape",
-  "from_version": 0,
-  "to_version": 1,
-  "input": { "schema_version": 0, "a~b": 1, "c/d": 2 },
-  "chain": {
-    "chain_id": "escape",
-    "migrations": [
-      {
-        "id": "m0-1",
-        "from_version": 0,
-        "to_version": 1,
-        "ops": [
-          { "op": "rename", "from": "/a~0b", "to": "/ab" },
-          { "op": "rename", "from": "/c~1d", "to": "/cd" },
-          { "op": "set", "path": "/schema_version", "value": 1 }
-        ]
-      }
-    ]
-  },
-  "expected": { "schema_version": 1, "ab": 1, "cd": 2 }
+  "fromVersion": 0,
+  "toVersion": 1,
+  "input": { "version": 0, "a~b": 1, "c/d": 2 },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [
+        { "op": "rename", "from": "/a~0b", "to": "/ab" },
+        { "op": "rename", "from": "/c~1d", "to": "/cd" }
+      ]
+    }
+  ],
+  "expected": { "version": 1, "ab": 1, "cd": 2 }
 }

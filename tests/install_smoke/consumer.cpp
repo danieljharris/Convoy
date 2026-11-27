@@ -3,22 +3,21 @@
 #include <iostream>
 
 int main() {
-  nlohmann::json input = {{"schema_version", 0}, {"id", "x"}};
-  nlohmann::json chain = nlohmann::json::parse(R"({
-    "chain_id": "smoke",
-    "migrations": [{
-      "id": "s0-1",
-      "from_version": 0,
-      "to_version": 1,
+  nlohmann::json input = {{"version", 0}, {"id", "x"}};
+  nlohmann::json migrations = nlohmann::json::parse(R"([
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
       "ops": [
-        {"op": "set", "path": "/schema_version", "value": 1}
+        {"op": "set", "path": "/id", "value": "y"}
       ]
-    }]
-  })");
-  auto out = json_migrate::migrate_chain_atomic(input, chain, 0, 1);
+    }
+  ])");
+  json_migrate::MigrationEngine engine;
+  auto out = engine.migrateAtomic(input, migrations, 0, 1);
   if (out.isError()) {
     return 1;
   }
   std::cout << out.value().dump() << '\n';
-  return 0;
+  return out.value()["version"].get<int>() == 1 ? 0 : 2;
 }

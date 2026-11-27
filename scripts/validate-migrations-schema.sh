@@ -30,12 +30,15 @@ if [[ -d "${ROOT}/examples/migrations" ]]; then
 fi
 
 for case_file in "${ROOT}"/conformance/cases/*.json; do
-  mapfile -t migrations < <(jq -c '.chain.migrations[]' "${case_file}")
+  mapfile -t migrations < <(jq -c '.migrations[]' "${case_file}" 2>/dev/null || true)
+  if [[ ${#migrations[@]} -eq 0 ]]; then
+    continue
+  fi
   idx=0
   for migration in "${migrations[@]}"; do
-  tmp="${TMPDIR_VALIDATION}/migration.json"
-  printf '%s' "${migration}" > "${tmp}"
-  validate_migration_object "${case_file} [migration ${idx}]" "${tmp}"
+    tmp="${TMPDIR_VALIDATION}/migration.json"
+    printf '%s' "${migration}" > "${tmp}"
+    validate_migration_object "${case_file} [migration ${idx}]" "${tmp}"
     idx=$((idx + 1))
   done
 done

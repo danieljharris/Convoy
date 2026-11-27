@@ -11,6 +11,7 @@
 namespace fs = std::filesystem;
 
 using json_migrate::Json;
+using json_migrate::MigrationEngine;
 
 namespace {
 
@@ -23,8 +24,8 @@ Json read_json(const fs::path& path) {
   return Json::parse(buffer.str());
 }
 
-void register_conformance_custom_ops() {
-  json_migrate::register_custom_op("conformance_inc", [](Json& doc, const Json& op) -> json_migrate::MigrateResult<void> {
+void register_conformance_custom_ops(MigrationEngine& engine) {
+  engine.registerHandler("conformance_inc", [](Json& doc, const Json& op) -> json_migrate::MigrateResult<void> {
     if (!op.contains("args") || !op.at("args").is_object()) {
       return json_migrate::migrate_fail<void>("conformance_inc missing args", "custom");
     }
@@ -41,15 +42,30 @@ void register_conformance_custom_ops() {
   });
 }
 
-void check_case(const fs::path& path) {
+void check_case(const fs::path& path, MigrationEngine& engine) {
   const Json test = read_json(path);
-  Json input = test.at("input");
-  const Json& chain = test.at("chain");
-  const int from_v = test.at("from_version").get<int>();
-  const int to_v = test.at("to_version").get<int>();
+  const Json& migrations = test.at("migrations");
   const bool expect_error = test.value("expect_error", false);
+  const bool validate_only = test.value("validate_only", false);
+
+  if (validate_only) {
+    auto validated = engine.validate(migrations);
+    if (expect_error && !validated.isError()) {
+      std::cerr << "expected validation error: " << path << '\n';
+      ++failures;
+    }
+    if (!expect_error && validated.isError()) {
+      std::cerr << "unexpected validation error: " << path << ": " << validated.error().message << '\n';
+      ++failures;
+    }
+    return;
+  }
+
+  Json input = test.at("input");
+  const int from_v = test.at("fromVersion").get<int>();
+  const int to_v = test.at("toVersion").get<int>();
   const Json before = input;
-  auto outcome = json_migrate::migrate_chain_atomic(input, chain, from_v, to_v);
+  auto outcome = engine.migrateAtomic(input, migrations, from_v, to_v);
   if (expect_error) {
     if (!outcome.isError()) {
       std::cerr << "expected error: " << path << '\n';
@@ -82,14 +98,15 @@ void check_case(const fs::path& path) {
 }  // namespace
 
 int main() {
-  register_conformance_custom_ops();
+  MigrationEngine engine;
+  register_conformance_custom_ops(engine);
   const fs::path cases_dir = fs::path(JSON_MIGRATE_CONFORMANCE_DIR);
   int count = 0;
   for (const auto& entry : fs::directory_iterator(cases_dir)) {
     if (entry.path().extension() != ".json") {
       continue;
     }
-    check_case(entry.path());
+    check_case(entry.path(), engine);
     ++count;
   }
   if (failures != 0) {

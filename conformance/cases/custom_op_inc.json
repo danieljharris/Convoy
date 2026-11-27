@@ -1,31 +1,26 @@
 {
   "name": "custom_op_inc",
-  "from_version": 0,
-  "to_version": 1,
+  "fromVersion": 0,
+  "toVersion": 1,
   "input": {
-    "schema_version": 0,
+    "version": 0,
     "value": 41
   },
-  "chain": {
-    "chain_id": "custom",
-    "migrations": [
-      {
-        "id": "custom-0-to-1",
-        "from_version": 0,
-        "to_version": 1,
-        "ops": [
-          {
-            "op": "custom",
-            "name": "conformance_inc",
-            "args": { "path": "/value" }
-          },
-          { "op": "set", "path": "/schema_version", "value": 1 }
-        ]
-      }
-    ]
-  },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [
+        {
+          "op": "custom",
+          "handler": "conformance_inc",
+          "args": { "path": "/value" }
+        }
+      ]
+    }
+  ],
   "expected": {
-    "schema_version": 1,
+    "version": 1,
     "value": 42
   }
 }

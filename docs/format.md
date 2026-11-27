@@ -1,27 +1,32 @@
-# Migration format
+# Migration format (schema)
 
-Convoy migrations are JSON documents validated by `schema/migration.schema.json`.
+Validated by `schema/migration.schema.json` (JSON Schema draft 2020-12).
 
-## Migration document
+## Migration object
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | string | Stable migration identifier |
-| `description` | string | Optional human notes |
-| `from_version` | integer | Inclusive source schema version |
-| `to_version` | integer | Target version (must be `from_version + 1` in a chain) |
-| `ops` | array | Ordered list of operations |
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `fromVersion` | integer | yes | Inclusive source schema version |
+| `toVersion` | integer | yes | Target version (`fromVersion + 1` in a valid chain) |
+| `description` | string | no | Human notes |
+| `ops` | array | yes | Ordered operations |
 
-## Chain document
+## Chain
+
+A chain is a **JSON array** of migration objects:
 
 ```json
-{
-  "chain_id": "example",
-  "migrations": [ { "id": "...", "from_version": 0, "to_version": 1, "ops": [] } ]
-}
+[
+  { "fromVersion": 0, "toVersion": 1, "ops": [] },
+  { "fromVersion": 1, "toVersion": 2, "ops": [] }
+]
 ```
 
-Chains are applied incrementally: version `0 → 2` runs `0→1` then `1→2`. If any step fails, callers using `migrate_chain_atomic` leave the original input JSON unchanged.
+No `chain_id` or wrapper object is required.
+
+## Document version
+
+Stored at `/version` by default. **Do not** encode version bumps in `ops`; `MigrationEngine` sets the pointer after each step.
 
 ## Operations
 
@@ -34,7 +39,7 @@ Chains are applied incrementally: version `0 → 2` runs `0→1` then `1→2`. I
 | `rename` | `from`, `to` | Like `move` for object keys / array indices |
 | `set_if_absent` | `path`, `value` | Sets only when `path` does not resolve |
 | `derive_enum` | `inputs`, `output`, `mapping`, `default?` | Decision table over input pointers |
-| `custom` | `name`, `args?` | Dispatch to a host-registered handler |
+| `custom` | `handler`, `args?` | Host-registered handler |
 
 Pointers follow [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901) (`~0`, `~1` escapes).
 
@@ -42,24 +47,16 @@ Pointers follow [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901) (`~0`,
 
 Reads named inputs (RFC6901 pointer per key), evaluates `mapping` rules in **array order**, and writes the first matching `value` to `output`. Optional `default` applies when nothing matches.
 
-Each `mapping` element is a plain object:
+Each `mapping` element:
 
 ```json
-"mapping": [
-  {
-    "when": { "deviceMode": "basic", "authenticationMode": "cardOnly" },
-    "value": "card"
-  },
-  {
-    "when": { "deviceMode": "basic" },
-    "value": "passthrough"
-  }
-]
+{
+  "when": { "deviceMode": "basic", "authenticationMode": "cardOnly" },
+  "value": "card"
+}
 ```
 
-- **`when`**: object of input names → literal values (exact JSON equality).
-- **`value`**: written to `output` when `when` matches.
+- **`when`**: exact JSON equality on input literals.
+- **First match wins**; list narrower rules before broader ones.
 
-RFC 8259 defines JSON arrays as ordered sequences. **First match wins**; list narrower conditions above broader ones. Implementations must not sort or reorder `mapping`.
-
-See [validation.md](validation.md) for duplicate-`when` errors and shadowing warnings.
+See [validation-strategy.md](validation-strategy.md) for duplicate-`when` errors and shadowing warnings.
