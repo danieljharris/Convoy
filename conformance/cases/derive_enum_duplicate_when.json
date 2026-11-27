@@ -1,0 +1,46 @@
+{
+  "name": "derive_enum_duplicate_when",
+  "from_version": 0,
+  "to_version": 1,
+  "expect_error": true,
+  "input": {
+    "schema_version": 0,
+    "deviceMode": "basic",
+    "authenticationMode": "cardOnly"
+  },
+  "chain": {
+    "chain_id": "dup-when",
+    "migrations": [
+      {
+        "id": "dup-when-0-to-1",
+        "from_version": 0,
+        "to_version": 1,
+        "ops": [
+          {
+            "op": "derive_enum",
+            "inputs": {
+              "deviceMode": "/deviceMode",
+              "authenticationMode": "/authenticationMode"
+            },
+            "output": "/authMethod",
+            "mapping": [
+              {
+                "when": { "deviceMode": "basic", "authenticationMode": "cardOnly" },
+                "value": "card"
+              },
+              {
+                "when": { "deviceMode": "basic", "authenticationMode": "cardOnly" },
+                "value": "duplicate"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "schema_version": 0,
+    "deviceMode": "basic",
+    "authenticationMode": "cardOnly"
+  }
+}

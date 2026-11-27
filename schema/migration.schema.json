@@ -17,6 +17,18 @@
   "additionalProperties": false,
   "$defs": {
     "pointer": { "type": "string", "pattern": "^/" },
+    "derive_enum_mapping_entry": {
+      "type": "object",
+      "required": ["when", "value"],
+      "properties": {
+        "when": {
+          "type": "object",
+          "description": "Exact match on named inputs (keys must appear in derive_enum.inputs). Evaluated top to bottom; first match wins."
+        },
+        "value": {}
+      },
+      "additionalProperties": false
+    },
     "op": {
       "oneOf": [
         {
@@ -60,11 +72,24 @@
         },
         {
           "type": "object",
-          "required": ["op", "path", "map"],
+          "required": ["op", "inputs", "output", "mapping"],
           "properties": {
             "op": { "const": "derive_enum" },
-            "path": { "$ref": "#/$defs/pointer" },
-            "map": { "type": "object" }
+            "inputs": {
+              "type": "object",
+              "additionalProperties": { "$ref": "#/$defs/pointer" },
+              "minProperties": 1
+            },
+            "output": { "$ref": "#/$defs/pointer" },
+            "mapping": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/derive_enum_mapping_entry" },
+              "minItems": 1,
+              "description": "Ordered list (RFC 8259 array order). First matching entry wins."
+            },
+            "default": {
+              "description": "Written to output when no rule matches."
+            }
           },
           "additionalProperties": false
         },

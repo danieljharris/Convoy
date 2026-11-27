@@ -1,4 +1,5 @@
 use crate::custom::custom_ops;
+use crate::derive_enum::apply_derive_enum;
 use crate::error::{MigrateError, MigrateResult};
 use crate::pointer;
 use serde_json::Value;
@@ -70,31 +71,7 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> MigrateResult<()> {
                 .ok_or_else(|| MigrateError::new("set_if_absent missing value"))?;
             pointer::set_at(doc, path, value)
         }
-        "derive_enum" => {
-            let path = op
-                .get("path")
-                .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("derive_enum missing path"))?;
-            let map = op
-                .get("map")
-                .ok_or_else(|| MigrateError::new("derive_enum missing map"))?;
-            let Value::Object(mapping) = map else {
-                return Err(MigrateError::new("derive_enum.map must be object")
-                    .with_op(kind)
-                    .with_pointer(path));
-            };
-            let current = pointer::get_value(doc, path)?;
-            let key = match current {
-                Value::String(s) => s.clone(),
-                other => other.to_string(),
-            };
-            let mapped = mapping.get(&key).cloned().ok_or_else(|| {
-                MigrateError::new(format!("derive_enum: unmapped value '{key}'"))
-                    .with_op(kind)
-                    .with_pointer(path)
-            })?;
-            pointer::set_at(doc, path, mapped)
-        }
+        "derive_enum" => apply_derive_enum(doc, op),
         "custom" => {
             let name = op
                 .get("name")

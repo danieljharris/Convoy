@@ -1,6 +1,7 @@
 #pragma once
 
 #include "custom_ops.hpp"
+#include "derive_enum.hpp"
 #include "pointer.hpp"
 
 #include <result/result.hpp>
@@ -65,22 +66,7 @@ inline MigrateResult<void> apply_op(Json& doc, const Json& op) {
     return pointer::set_at(doc, path, op.at("value"));
   }
   if (kind == "derive_enum") {
-    const auto path = op.at("path").get<std::string>();
-    const auto& map = op.at("map");
-    if (!map.is_object()) {
-      return migrate_fail<void>("derive_enum.map must be an object", kind, path);
-    }
-    auto current = pointer::get_value(doc, path);
-    if (current.isError()) {
-      return migrate_fail<void>(current.error());
-    }
-    const Json& current_val = current.value();
-    const std::string key =
-        current_val.is_string() ? current_val.get<std::string>() : current_val.dump();
-    if (!map.contains(key)) {
-      return migrate_fail<void>("derive_enum: unmapped value '" + key + "'", kind, path);
-    }
-    return pointer::set_at(doc, path, map.at(key));
+    return apply_derive_enum(doc, op);
   }
   if (kind == "custom") {
     const std::string name = op.at("name").get<std::string>();

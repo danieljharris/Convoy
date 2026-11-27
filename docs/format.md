@@ -33,7 +33,33 @@ Chains are applied incrementally: version `0 → 2` runs `0→1` then `1→2`. I
 | `move` | `from`, `to` | Copy then remove source |
 | `rename` | `from`, `to` | Like `move` for object keys / array indices |
 | `set_if_absent` | `path`, `value` | Sets only when `path` does not resolve |
-| `derive_enum` | `path`, `map` | Replaces string token using `map` |
+| `derive_enum` | `inputs`, `output`, `mapping`, `default?` | Decision table over input pointers |
 | `custom` | `name`, `args?` | Dispatch to a host-registered handler |
 
 Pointers follow [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901) (`~0`, `~1` escapes).
+
+## `derive_enum`
+
+Reads named inputs (RFC6901 pointer per key), evaluates `mapping` rules in **array order**, and writes the first matching `value` to `output`. Optional `default` applies when nothing matches.
+
+Each `mapping` element is a plain object:
+
+```json
+"mapping": [
+  {
+    "when": { "deviceMode": "basic", "authenticationMode": "cardOnly" },
+    "value": "card"
+  },
+  {
+    "when": { "deviceMode": "basic" },
+    "value": "passthrough"
+  }
+]
+```
+
+- **`when`**: object of input names → literal values (exact JSON equality).
+- **`value`**: written to `output` when `when` matches.
+
+RFC 8259 defines JSON arrays as ordered sequences. **First match wins**; list narrower conditions above broader ones. Implementations must not sort or reorder `mapping`.
+
+See [validation.md](validation.md) for duplicate-`when` errors and shadowing warnings.

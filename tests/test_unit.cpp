@@ -77,6 +77,41 @@ int main() {
   auto validated = json_migrate::validate_chain(chain);
   expect(!validated.isError(), "validate chain");
 
+  const Json shadow_op = Json::parse(R"({
+    "op": "derive_enum",
+    "inputs": {"deviceMode": "/deviceMode"},
+    "output": "/authMethod",
+    "mapping": [
+      {"when": {"deviceMode": "basic"}, "value": "passthrough"},
+      {"when": {"deviceMode": "basic"}, "value": "card"}
+    ]
+  })");
+  auto dup_when = json_migrate::validate_derive_enum_op(shadow_op, nullptr);
+  expect(dup_when.isError(), "duplicate when rejected");
+
+  const Json shadow_chain = Json::parse(R"({
+    "chain_id": "shadow",
+    "migrations": [{
+      "id": "s",
+      "from_version": 0,
+      "to_version": 1,
+      "ops": [{
+        "op": "derive_enum",
+        "inputs": {"deviceMode": "/deviceMode", "authenticationMode": "/authenticationMode"},
+        "output": "/authMethod",
+        "mapping": [
+          {"when": {"deviceMode": "basic"}, "value": "passthrough"},
+          {"when": {"deviceMode": "basic", "authenticationMode": "cardOnly"}, "value": "card"}
+        ]
+      }]
+    }]
+  })");
+  auto warns_r = json_migrate::validate_chain_with_warnings(shadow_chain);
+  expect(!warns_r.isError(), "shadow chain validates");
+  if (!warns_r.isError()) {
+    expect(!warns_r.value().empty(), "shadowing warning emitted");
+  }
+
   if (failures != 0) {
     return 1;
   }

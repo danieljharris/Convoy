@@ -278,6 +278,7 @@ CMakeFiles/install_smoke_consumer.dir/consumer.cpp.o: \
  /usr/include/c++/13/pstl/glue_numeric_defs.h /usr/include/c++/13/any \
  /agent/repos/tmp-36e4038af5fcc8e0/build-install-smoke/prefix/include/result/result.hpp \
  /usr/include/c++/13/variant \
+ /agent/repos/tmp-36e4038af5fcc8e0/build-install-smoke/prefix/include/json_migrate/derive_enum.hpp \
  /agent/repos/tmp-36e4038af5fcc8e0/build-install-smoke/prefix/include/json_migrate/pointer.hpp \
  /usr/include/c++/13/charconv \
  /agent/repos/tmp-36e4038af5fcc8e0/build-install-smoke/prefix/include/json_migrate/chain.hpp \

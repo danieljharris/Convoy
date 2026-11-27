@@ -43,5 +43,5 @@ fn conformance_cases() {
             count += 1;
         }
     }
-    assert!(count >= 6, "expected conformance cases");
+    assert!(count >= 9, "expected conformance cases");
 }
