@@ -1202,6 +1202,9 @@ template <typename... Args>
       sizeof(expr) == 0,                                                                          \
       "TRY(expr) as an expression requires GCC or Clang statement expressions. "                  \
       "On MSVC use TRY_STMT/TRY_ASSIGN or clang-cl. See README.")
+
+#endif
+
 #define TRY_STMT(expr)                                                                            \
   do {                                                                                            \
     const std::source_location __result_try_at = std::source_location::current();                 \
@@ -1220,8 +1223,6 @@ template <typename... Args>
     }                                                                                             \
     (var) = std::move(__result_try_eval).value();                                                 \
   } while (0)
-
-#endif
 
 // 1 when `TRY(expr)` works as an expression (GCC/Clang statement expressions).
 #if defined(__GNUC__) || defined(__clang__)

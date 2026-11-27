@@ -18,8 +18,10 @@ set(CMAKE_CXX_EXTENSIONS ON)
 
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND UNIX AND NOT APPLE)
   if(EXISTS /usr/include/c++/13/expected)
-    add_compile_options(-nostdinc++ -stdlib=libstdc++ -isystem/usr/include/c++/13
-      -isystem/usr/include/x86_64-linux-gnu/c++/13)
+    # libstdc++ <expected> requires __cpp_concepts >= 202002L; Clang may report 201907L.
+    add_compile_options(-D__cpp_concepts=202002L)
+    add_compile_options(-nostdinc++ -stdlib=libstdc++ -isystem/usr/include
+      -isystem/usr/include/c++/13 -isystem/usr/include/x86_64-linux-gnu/c++/13)
     add_link_options(-stdlib=libstdc++)
     if(EXISTS /usr/lib/gcc/x86_64-linux-gnu/13/libstdc++.so)
       link_directories(/usr/lib/gcc/x86_64-linux-gnu/13)
@@ -49,6 +51,11 @@ target_include_directories(json-migrate INTERFACE
   $<INSTALL_INTERFACE:include>)
 target_link_libraries(json-migrate INTERFACE cpp-result::cpp-result nlohmann_json::nlohmann_json)
 target_compile_features(json-migrate INTERFACE cxx_std_20)
+
+option(JSON_MIGRATE_BUILD_EXAMPLES "Build examples" ON)
+if(JSON_MIGRATE_BUILD_EXAMPLES)
+  add_subdirectory(examples)
+endif()
 
 option(JSON_MIGRATE_BUILD_TESTS "Build tests" ON)
 if(JSON_MIGRATE_BUILD_TESTS)

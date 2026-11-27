@@ -3,7 +3,8 @@
 | Path | Description |
 |------|-------------|
 | `examples/migrations/device-0-to-1.json` | Standalone v0→v1 migration (schema-valid) |
-| `examples/cpp_v0_to_v1.cpp` | C++ `MigrationEngine` with `Result<void>` + `TRY` |
+| `examples/cpp_v0_to_v1.cpp` | C++ `MigrationEngine` with `Result<void>` + `TRY_ASSIGN` |
+| `examples/cpp_v0_to_v1_try_expr.cpp` | Same flow using try-expression `TRY` (GCC/Clang build only) |
 | `examples/rust_v0_to_v1.rs` | Rust equivalent |
 
 Input document:

@@ -27,14 +27,9 @@ auto parse_version = [](const Json& doc) -> Result<int> {
 };
 
 Result<int> load_version_with_try() {
-#if RESULT_TRY_EXPRESSION
-  const int version = TRY(parse_version(Json{{"version", 1}}));
-  return Ok(version);
-#else
   int version{};
   TRY_ASSIGN(version, parse_version(Json{{"version", 1}}));
-  return version;
-#endif
+  return Ok(version);
 }
 
 }  // namespace
@@ -44,7 +39,7 @@ int main() {
   if (version.isError()) {
     return 1;
   }
-  expect(version.value() == 1, "TRY/TRY_ASSIGN explicit int");
+  expect(version.value() == 1, "TRY_ASSIGN explicit int");
 
   const Json migrations = Json::parse(R"([
     {

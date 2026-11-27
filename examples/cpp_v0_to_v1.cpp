@@ -5,12 +5,8 @@
 
 using json_migrate::Json;
 using json_migrate::MigrationEngine;
+using result::Ok;
 using result::Result;
-#if RESULT_TRY_EXPRESSION
-using result::TRY;
-#else
-using result::TRY_ASSIGN;
-#endif
 
 Result<void> run_example() {
   const Json migrations = Json::parse(R"([
@@ -42,22 +38,18 @@ Result<void> run_example() {
   const Json snapshot = input;
   MigrationEngine engine;
 
-#if RESULT_TRY_EXPRESSION
-  Json output = TRY(engine.migrateAtomic(input, migrations, 0, 1));
-#else
-  Json output{};
+  Json output;
   TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 0, 1));
-#endif
 
   std::cout << output.dump(2) << '\n';
   if (input != snapshot) {
     return result::Error("input was mutated");
   }
-  return {};
+  return Ok();
 }
 
 int main() {
-  auto outcome = run_example();
+  Result<void> outcome = run_example();
   if (outcome.isError()) {
     std::cerr << outcome.error().message << '\n';
     return 1;

@@ -2,7 +2,7 @@
   "name": "json-migrate",
   "version": "0.1.0",
   "description": "Convoy: header-only JSON schema migration library (C++20)",
-  "homepage": "https://github.com/daniel-harris/json-migrate",
+  "homepage": "https://github.com/daniel-harris/Convoy",
   "license": "MIT",
   "supports": "!(uwp & arm)",
   "dependencies": [

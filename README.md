@@ -1,6 +1,8 @@
-# Convoy (json-migrate)
+# Convoy
 
-Header-only **C++20** and **Rust** libraries for versioned JSON document migrations using a shared JSON migration format (RFC6901 pointers, incremental version chains, validation, atomic failure).
+**Repository:** [daniel-harris/Convoy](https://github.com/daniel-harris/Convoy) (private)
+
+Header-only **C++20** and **Rust** (`json-migrate` crate) libraries for versioned JSON document migrations using a shared JSON migration format (RFC6901 pointers, incremental version chains, validation, atomic failure).
 
 ## Layout
 
@@ -14,7 +16,7 @@ Header-only **C++20** and **Rust** libraries for versioned JSON document migrati
 | `ports/json-migrate/` | vcpkg overlay port (+ `ports/cpp-result/`) |
 | `scripts/validate-migrations-schema.sh` | AJV validation for migration JSON |
 | `docs/` | Architecture, APIs, format, testing, packaging |
-| `third_party/cpp-result/` | Vendored `cpp-result` (slim; `TRY` / `TRY_ASSIGN` / `TRY_STMT`) |
+| `third_party/cpp-result/` | Vendored cpp-result (`TRY_ASSIGN` / `TRY_STMT`; optional `TRY` in `examples/cpp_v0_to_v1_try_expr.cpp` on GCC/Clang) |
 | `third_party/nlohmann/` | Vendored `nlohmann/json` single header |
 
 ## `derive_enum` mapping order (important)
@@ -41,12 +43,8 @@ Document schema version lives at **`/version`** by default (configurable on `Mig
 
 using json_migrate::Json;
 using json_migrate::MigrationEngine;
+using result::Ok;
 using result::Result;
-#if RESULT_TRY_EXPRESSION
-using result::TRY;
-#else
-using result::TRY_ASSIGN;
-#endif
 
 Result<void> run() {
   const Json migrations = Json::parse(R"([
@@ -77,20 +75,16 @@ Result<void> run() {
              {"config", {{"deviceMode", "basic"}, {"authenticationMode", "cardOnly"}}}};
 
   MigrationEngine engine;
-#if RESULT_TRY_EXPRESSION
-  Json output = TRY(engine.migrateAtomic(input, migrations, 0, 1));
-#else
-  Json output{};
+  Json output;
   TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 0, 1));
-#endif
   (void)output;
-  return {};
+  return Ok();
 }
 ```
 
 Custom operations register with `engine.registerHandler("my_handler", fn)`; migration JSON uses `"handler": "my_handler"` on `custom` ops.
 
-See `examples/cpp_v0_to_v1.cpp`.
+See `examples/cpp_v0_to_v1.cpp`. GCC/Clang try-expression `TRY` variant: `examples/cpp_v0_to_v1_try_expr.cpp` (built when the compiler is GNU or Clang).
 
 ## v0 → v1 example (Rust)
 
