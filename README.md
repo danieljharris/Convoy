@@ -104,6 +104,7 @@ let input = json!({
     "config": { "deviceMode": "basic", "authenticationMode": "cardOnly" }
 });
 let engine = MigrationEngine::new();
+// engine.register_handler("my_handler", |doc, op| { ... })?;
 let output = engine.migrate_atomic(&input, &migrations, 0, 1)?;
 ```
 
