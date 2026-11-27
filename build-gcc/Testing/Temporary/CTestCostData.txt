@@ -1,4 +1,0 @@
-test_unit 2 0.000721606
-test_conformance 2 0.000850458
-install_smoke 1 7.00231
----
