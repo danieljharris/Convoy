@@ -5,6 +5,7 @@
 
 using json_migrate::Json;
 using json_migrate::MigrationEngine;
+using result::Ok;
 using result::Result;
 
 namespace {
@@ -28,7 +29,7 @@ auto parse_version = [](const Json& doc) -> Result<int> {
 Result<int> load_version_with_try() {
 #if RESULT_TRY_EXPRESSION
   const int version = TRY(parse_version(Json{{"version", 1}}));
-  return version;
+  return Ok(version);
 #else
   int version{};
   TRY_ASSIGN(version, parse_version(Json{{"version", 1}}));
