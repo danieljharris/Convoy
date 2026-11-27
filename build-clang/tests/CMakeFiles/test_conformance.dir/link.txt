@@ -1,0 +1,1 @@
+/usr/bin/clang++-18 -stdlib=libstdc++ -O3 -DNDEBUG -stdlib=libstdc++ -L/usr/lib/gcc/x86_64-linux-gnu/13 -stdlib=libstdc++ CMakeFiles/test_conformance.dir/test_conformance.cpp.o -o test_conformance 

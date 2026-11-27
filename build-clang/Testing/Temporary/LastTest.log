@@ -1,0 +1,35 @@
+Start testing: Nov 27 16:46 UTC
+----------------------------------------------------------
+1/2 Testing: test_unit
+1/2 Test: test_unit
+Command: "/agent/repos/tmp-36e4038af5fcc8e0/build-clang/tests/test_unit"
+Directory: /agent/repos/tmp-36e4038af5fcc8e0/build-clang/tests
+"test_unit" start time: Nov 27 16:46 UTC
+Output:
+----------------------------------------------------------
+test_unit: 6 checks ok
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"test_unit" end time: Nov 27 16:46 UTC
+"test_unit" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/2 Testing: test_conformance
+2/2 Test: test_conformance
+Command: "/agent/repos/tmp-36e4038af5fcc8e0/build-clang/tests/test_conformance"
+Directory: /agent/repos/tmp-36e4038af5fcc8e0/build-clang/tests
+"test_conformance" start time: Nov 27 16:46 UTC
+Output:
+----------------------------------------------------------
+test_conformance: 6 cases ok
+<end of output>
+Test time =   0.00 sec
+----------------------------------------------------------
+Test Passed.
+"test_conformance" end time: Nov 27 16:46 UTC
+"test_conformance" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Nov 27 16:46 UTC

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://convoy.dev/schema/migration.schema.json",
+  "title": "Convoy JSON migration",
+  "type": "object",
+  "required": ["id", "from_version", "to_version", "ops"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "from_version": { "type": "integer", "minimum": 0 },
+    "to_version": { "type": "integer", "minimum": 0 },
+    "ops": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/op" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "pointer": { "type": "string", "pattern": "^/" },
+    "op": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["op", "path", "value"],
+          "properties": {
+            "op": { "const": "set" },
+            "path": { "$ref": "#/$defs/pointer" },
+            "value": {}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["op", "path"],
+          "properties": {
+            "op": { "const": "remove" },
+            "path": { "$ref": "#/$defs/pointer" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["op", "from", "to"],
+          "properties": {
+            "op": { "enum": ["copy", "move", "rename"] },
+            "from": { "$ref": "#/$defs/pointer" },
+            "to": { "$ref": "#/$defs/pointer" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["op", "path", "value"],
+          "properties": {
+            "op": { "const": "set_if_absent" },
+            "path": { "$ref": "#/$defs/pointer" },
+            "value": {}
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["op", "path", "map"],
+          "properties": {
+            "op": { "const": "derive_enum" },
+            "path": { "$ref": "#/$defs/pointer" },
+            "map": { "type": "object" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["op", "name"],
+          "properties": {
+            "op": { "const": "custom" },
+            "name": { "type": "string", "minLength": 1 },
+            "args": { "type": "object" }
+          },
+          "additionalProperties": true
+        }
+      ]
+    },
+    "chain": {
+      "type": "object",
+      "required": ["chain_id", "migrations"],
+      "properties": {
+        "chain_id": { "type": "string" },
+        "migrations": {
+          "type": "array",
+          "items": { "$ref": "#" },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

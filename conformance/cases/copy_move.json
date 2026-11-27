@@ -1,0 +1,22 @@
+{
+  "name": "copy_move",
+  "from_version": 0,
+  "to_version": 1,
+  "input": { "schema_version": 0, "a": { "x": 1 }, "b": {} },
+  "chain": {
+    "chain_id": "copy-move",
+    "migrations": [
+      {
+        "id": "m0-1",
+        "from_version": 0,
+        "to_version": 1,
+        "ops": [
+          { "op": "copy", "from": "/a/x", "to": "/b/x" },
+          { "op": "move", "from": "/a", "to": "/moved" },
+          { "op": "set", "path": "/schema_version", "value": 1 }
+        ]
+      }
+    ]
+  },
+  "expected": { "schema_version": 1, "moved": { "x": 1 }, "b": { "x": 1 } }
+}

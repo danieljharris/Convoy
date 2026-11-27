@@ -1,0 +1,3 @@
+/agent/repos/tmp-36e4038af5fcc8e0/build-install-smoke/consumer/CMakeFiles/install_smoke_consumer.dir
+/agent/repos/tmp-36e4038af5fcc8e0/build-install-smoke/consumer/CMakeFiles/edit_cache.dir
+/agent/repos/tmp-36e4038af5fcc8e0/build-install-smoke/consumer/CMakeFiles/rebuild_cache.dir
