@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 description = "Convoy JSON document migrations (shared format with C++ json_migrate)"
-repository = "https://github.com/daniel-harris/Convoy"
+repository = "https://cursor.com/codebase/daniel-harris/Convoy"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

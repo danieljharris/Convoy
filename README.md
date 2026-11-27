@@ -1,6 +1,6 @@
 # Convoy
 
-**Repository:** [daniel-harris/Convoy](https://github.com/daniel-harris/Convoy) (private)
+**Repository:** [daniel-harris/Convoy](https://cursor.com/codebase/daniel-harris/Convoy) (private)
 
 Header-only **C++20** and **Rust** (`json-migrate` crate) libraries for versioned JSON document migrations using a shared JSON migration format (RFC6901 pointers, incremental version chains, validation, atomic failure).
 
