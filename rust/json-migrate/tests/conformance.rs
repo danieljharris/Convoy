@@ -1,7 +1,26 @@
 use json_migrate::migrate_chain_atomic;
+use json_migrate::{pointer, register_custom_op, MigrateResult};
 use serde_json::Value;
 use std::fs;
 use walkdir::WalkDir;
+
+fn conformance_inc(doc: &mut Value, op: &Value) -> MigrateResult<()> {
+    let path = op
+        .get("args")
+        .and_then(Value::as_object)
+        .and_then(|a| a.get("path"))
+        .and_then(Value::as_str)
+        .ok_or_else(|| json_migrate::MigrateError::new("conformance_inc missing args.path"))?;
+    let current = pointer::get_value(doc, path)?;
+    let n = current
+        .as_i64()
+        .ok_or_else(|| json_migrate::MigrateError::new("conformance_inc: integer required"))?;
+    pointer::set_at(doc, path, Value::from(n + 1))
+}
+
+fn register_conformance_custom_ops() {
+    register_custom_op("conformance_inc", conformance_inc);
+}
 
 fn run_case(path: &std::path::Path) {
     let text = fs::read_to_string(path).unwrap();
@@ -35,6 +54,7 @@ fn run_case(path: &std::path::Path) {
 
 #[test]
 fn conformance_cases() {
+    register_conformance_custom_ops();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/cases");
     let mut count = 0;
     for entry in WalkDir::new(root).into_iter().filter_map(Result::ok) {
@@ -43,5 +63,5 @@ fn conformance_cases() {
             count += 1;
         }
     }
-    assert!(count >= 9, "expected conformance cases");
+    assert_eq!(count, 11, "expected 11 conformance cases");
 }

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y cmake g++-13
+        run: sudo apt-get update && sudo apt-get install -y cmake g++-13 jq
       - name: Configure
         run: cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install toolchain
-        run: sudo apt-get update && sudo apt-get install -y cmake clang-18 g++-13 libstdc++-13-dev
+        run: sudo apt-get update && sudo apt-get install -y cmake clang-18 g++-13 libstdc++-13-dev jq
       - name: Configure
         run: cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++-18 -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -34,14 +34,42 @@ jobs:
 
   rust:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: rust/json-migrate
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - run: cargo test
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo fmt --check
+      - name: Test
+        working-directory: rust/json-migrate
+        run: cargo test
+      - name: Clippy
+        working-directory: rust/json-migrate
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Rustfmt
+        working-directory: rust/json-migrate
+        run: cargo fmt --check
+
+  vcpkg-overlay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y cmake g++-13 gcc-13 ninja-build git curl zip unzip tar
+      - name: Bootstrap vcpkg
+        run: |
+          git clone --depth 1 https://github.com/microsoft/vcpkg.git /tmp/vcpkg
+          /tmp/vcpkg/bootstrap-vcpkg.sh -disableMetrics
+      - name: Overlay install json-migrate
+        run: |
+          /tmp/vcpkg/vcpkg install cpp-result json-migrate \
+            --overlay-ports="${{ github.workspace }}/ports" \
+            --triplet x64-linux
+        env:
+          CXX: g++-13
+          CC: gcc-13
+          VCPKG_FORCE_SYSTEM_BINARIES: 1

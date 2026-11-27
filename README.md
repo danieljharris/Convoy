@@ -10,6 +10,9 @@ Header-only **C++20** and **Rust** libraries for versioned JSON document migrati
 | `rust/json-migrate/` | Rust crate |
 | `schema/migration.schema.json` | JSON Schema for migrations |
 | `conformance/cases/` | Cross-language conformance fixtures |
+| `examples/migrations/` | Schema-valid example migration JSON |
+| `ports/json-migrate/` | vcpkg overlay port (+ `ports/cpp-result/`) |
+| `scripts/validate-migrations-schema.sh` | AJV validation for migration JSON |
 | `docs/` | Format, validation, architecture, extensions |
 | `third_party/cpp-result/` | Vendored `cpp-result` (slim; `TRY` / `TRY_ASSIGN` / `TRY_STMT`) |
 | `third_party/nlohmann/` | Vendored `nlohmann/json` single header |

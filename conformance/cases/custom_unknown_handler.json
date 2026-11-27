@@ -1,0 +1,31 @@
+{
+  "name": "custom_unknown_handler",
+  "from_version": 0,
+  "to_version": 1,
+  "expect_error": true,
+  "input": {
+    "schema_version": 0,
+    "value": 1
+  },
+  "chain": {
+    "chain_id": "custom-missing",
+    "migrations": [
+      {
+        "id": "custom-missing-0-to-1",
+        "from_version": 0,
+        "to_version": 1,
+        "ops": [
+          {
+            "op": "custom",
+            "name": "not_registered_anywhere",
+            "args": { "path": "/value" }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "schema_version": 0,
+    "value": 1
+  }
+}

@@ -38,3 +38,17 @@ install(EXPORT cpp-result-targets
   FILE cpp-result-targets.cmake
   NAMESPACE cpp-result::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cpp-result)
+
+include(CMakePackageConfigHelpers)
+configure_package_config_file(
+  cmake/cpp-result-config.cmake.in
+  ${CMAKE_CURRENT_BINARY_DIR}/cpp-result-config.cmake
+  INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cpp-result)
+write_basic_package_version_file(
+  cpp-result-config-version.cmake
+  VERSION ${PROJECT_VERSION}
+  COMPATIBILITY SameMajorVersion)
+install(FILES
+  ${CMAKE_CURRENT_BINARY_DIR}/cpp-result-config.cmake
+  ${CMAKE_CURRENT_BINARY_DIR}/cpp-result-config-version.cmake
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cpp-result)

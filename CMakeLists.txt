@@ -27,13 +27,20 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND UNIX AND NOT APPLE)
   endif()
 endif()
 
-add_subdirectory(third_party/cpp-result)
+option(JSON_MIGRATE_USE_VCPKG_DEPS "Use find_package for nlohmann_json and cpp-result" OFF)
 
-add_library(nlohmann_json INTERFACE)
-add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
-target_include_directories(nlohmann_json INTERFACE
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/nlohmann/include>
-  $<INSTALL_INTERFACE:include>)
+if(JSON_MIGRATE_USE_VCPKG_DEPS)
+  find_package(nlohmann_json CONFIG REQUIRED)
+  find_package(cpp-result CONFIG REQUIRED)
+else()
+  add_subdirectory(third_party/cpp-result)
+
+  add_library(nlohmann_json INTERFACE)
+  add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
+  target_include_directories(nlohmann_json INTERFACE
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/third_party/nlohmann/include>
+    $<INSTALL_INTERFACE:include>)
+endif()
 
 add_library(json-migrate INTERFACE)
 add_library(json-migrate::json-migrate ALIAS json-migrate)
@@ -51,8 +58,12 @@ endif()
 
 include(GNUInstallDirs)
 install(DIRECTORY include/json_migrate DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(DIRECTORY third_party/nlohmann/include/nlohmann DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(TARGETS json-migrate nlohmann_json cpp-result EXPORT json-migrate-targets)
+if(JSON_MIGRATE_USE_VCPKG_DEPS)
+  install(TARGETS json-migrate EXPORT json-migrate-targets)
+else()
+  install(DIRECTORY third_party/nlohmann/include/nlohmann DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+  install(TARGETS json-migrate nlohmann_json cpp-result EXPORT json-migrate-targets)
+endif()
 install(EXPORT json-migrate-targets
   FILE json-migrate-targets.cmake
   NAMESPACE json-migrate::

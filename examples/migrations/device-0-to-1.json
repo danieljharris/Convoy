@@ -1,0 +1,30 @@
+{
+  "id": "device-0-to-1",
+  "from_version": 0,
+  "to_version": 1,
+  "ops": [
+    {
+      "op": "derive_enum",
+      "inputs": {
+        "deviceMode": "/deviceMode",
+        "authenticationMode": "/authenticationMode"
+      },
+      "output": "/authMethod",
+      "mapping": [
+        {
+          "when": {
+            "deviceMode": "basic",
+            "authenticationMode": "cardOnly"
+          },
+          "value": "card"
+        },
+        {
+          "when": { "deviceMode": "basic" },
+          "value": "passthrough"
+        }
+      ],
+      "default": "unknown"
+    },
+    { "op": "set", "path": "/schema_version", "value": 1 }
+  ]
+}

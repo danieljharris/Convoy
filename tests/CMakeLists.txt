@@ -12,4 +12,7 @@ add_test(NAME test_unit COMMAND test_unit)
 add_test(NAME test_conformance COMMAND test_conformance)
 
 add_test(NAME install_smoke COMMAND bash ${CMAKE_SOURCE_DIR}/tests/install_smoke/run.sh)
-set_tests_properties(install_smoke PROPERTIES LABELS install)
+set_tests_properties(install_smoke PROPERTIES LABELS install RUN_SERIAL TRUE)
+
+add_test(NAME schema_validation COMMAND bash ${CMAKE_SOURCE_DIR}/scripts/validate-migrations-schema.sh)
+set_tests_properties(schema_validation PROPERTIES LABELS schema RUN_SERIAL TRUE)
