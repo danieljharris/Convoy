@@ -201,6 +201,8 @@ v0 → v1 (excerpt — `set_if_absent` description, `derive_enum` priority, `rem
 
 v1 → v2 adds `copy`, `rename`, `set`, `move`, and a registered `custom` handler (`conformance_inc` in tests). See [`docs/examples.md`](docs/examples.md) for full input/output.
 
+**Semver strings:** catalogs can use versions such as `"1.2.0"` → `"1.2.1"` → `"1.3.0"` (see [`examples/migrations/semver-chain.json`](examples/migrations/semver-chain.json)). Integer chains (`0`, `1`, `2`) stay unchanged. Details: [`docs/format.md`](docs/format.md).
+
 ### C++
 
 Detect the document version from `/version` (missing → `0`). Omit the target to migrate through the latest step in the catalog.

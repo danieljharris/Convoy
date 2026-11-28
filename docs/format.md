@@ -6,8 +6,8 @@ Validated by `schema/migration.schema.json` (JSON Schema draft 2020-12).
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `fromVersion` | integer | yes | Inclusive source schema version |
-| `toVersion` | integer | yes | Target version (`fromVersion + 1` in a valid chain) |
+| `fromVersion` | integer or semver string | yes | Inclusive source schema version |
+| `toVersion` | integer or semver string | yes | Target version after the step |
 | `description` | string | no | Human notes |
 | `ops` | array | yes | Ordered operations |
 
@@ -29,9 +29,39 @@ Load several files and merge with `merge_migration_steps` (sorts by `fromVersion
 
 ## Document version
 
-Stored at **`/version`** by default (configure with `MigrationEngine::with_version_path` / Rust equivalent). **Missing** `/version` is treated as **`0`**. **Do not** encode version bumps in `ops`; `MigrationEngine` sets the pointer after each step.
+Stored at **`/version`** by default (configure with `MigrationEngine::with_version_path` / Rust equivalent). **Missing** `/version` is treated as **`0`** for integer chains or **`0.0.0`** for semver chains. **Do not** encode version bumps in `ops`; `MigrationEngine` sets the pointer after each step.
 
-When `to_version` is omitted, the engine migrates through the highest `toVersion` in the catalog. Set `from_version` or `to_version` in `MigrateOptions` to override auto-detection.
+When `to_version` is omitted, the engine migrates through the highest `toVersion` in the catalog (numeric max or semver precedence). Set `from_version` / `to_version` (integers) or `from_version_string` / `to_version_string` (Rust) / `from_version_string` / `to_version_string` in C++ `MigrateOptions` to override auto-detection.
+
+## Integer vs semver versions
+
+A catalog uses **either** integer versions **or** semver strings — not both. Integer chains still require each step to advance by **exactly 1** (`0 → 1 → 2`). Semver chains may **skip** patch levels (for example `1.2.0 → 1.3.0`) as long as each step’s `toVersion` is **greater** than its `fromVersion` under [SemVer 2.0](https://semver.org/) precedence.
+
+**Semver parsing (Convoy):**
+
+- `MAJOR.MINOR.PATCH` with optional `-prerelease` and `+build` metadata.
+- **Build metadata** (`+…`) is stored but **ignored** for ordering.
+- **Pre-release** tags sort **below** the matching release (`1.0.0-alpha` &lt; `1.0.0`).
+- Shorthand **`1.2`** is expanded to **`1.2.0`** (missing minor/patch components default to `0`).
+
+Example semver catalog (see also `examples/migrations/semver-chain.json`):
+
+```json
+[
+  {
+    "fromVersion": "1.2.0",
+    "toVersion": "1.2.1",
+    "ops": [{ "op": "set", "path": "/build", "value": "2026-11-28" }]
+  },
+  {
+    "fromVersion": "1.2.1",
+    "toVersion": "1.3.0",
+    "ops": [{ "op": "move", "from": "/title", "to": "/name" }]
+  }
+]
+```
+
+**Runtime errors:** duplicate `fromVersion`, unreachable steps, no step for the next version on the path, target below the input, or mixed integer/string versions in one chain.
 
 ## Operations
 

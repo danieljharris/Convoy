@@ -81,8 +81,14 @@ fn run_case(path: &std::path::Path, engine: &MigrationEngine, repo_root: &std::p
     if let Some(to_v) = test.get("toVersion").and_then(Value::as_i64) {
         options.to_version = Some(to_v);
     }
+    if let Some(to_s) = test.get("toVersionString").and_then(Value::as_str) {
+        options.to_version_string = Some(to_s.to_string());
+    }
     if let Some(from_v) = test.get("fromVersionOverride").and_then(Value::as_i64) {
         options.from_version = Some(from_v);
+    }
+    if let Some(from_s) = test.get("fromVersionStringOverride").and_then(Value::as_str) {
+        options.from_version_string = Some(from_s.to_string());
     }
 
     let before = input.clone();
@@ -117,5 +123,5 @@ fn conformance_cases() {
             count += 1;
         }
     }
-    assert_eq!(count, 18, "expected 18 conformance cases");
+    assert_eq!(count, 23, "expected 23 conformance cases");
 }

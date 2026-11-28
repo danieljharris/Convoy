@@ -15,6 +15,6 @@ engine.registerHandler("my_handler", [](convoy::Json& doc, const convoy::Json& o
 convoy::Json output = TRY(engine.migrateAtomic(input, catalog));
 ```
 
-`migrate` / `migrateAtomic` accept optional `MigrateOptions`: `from_version` and `to_version`. When omitted, the engine reads the document version (missing pointer → `0`) and migrates through the highest `toVersion` in the catalog.
+`migrate` / `migrateAtomic` accept optional `MigrateOptions`: `from_version` / `to_version` (integers) or `from_version_string` / `to_version_string` (semver). When omitted, the engine reads the document version (missing → `0` or `0.0.0`) and migrates through the highest `toVersion` in the catalog. See [format.md](format.md#integer-vs-semver-versions).
 
 Examples may call `result::install_spdlog_status_sink()` (from `<result/spdlog.hpp>`) to log `Warn` / `Error` outcomes; the library itself does not link logging.

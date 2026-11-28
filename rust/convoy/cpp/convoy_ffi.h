@@ -34,6 +34,12 @@ char* convoy_engine_migrate_atomic(convoy_engine* engine, const char* input_json
                                    const char* catalog_json, int has_from_version, int from_version,
                                    int has_to_version, int to_version);
 
+/** When `from_version_str` / `to_version_str` are non-null, they override the integer options. */
+char* convoy_engine_migrate_atomic_str(
+    convoy_engine* engine, const char* input_json, const char* catalog_json, int has_from_version,
+    int from_version, const char* from_version_str, int has_to_version, int to_version,
+    const char* to_version_str);
+
 char* convoy_merge_migration_steps_json(const char* steps_json);
 char* convoy_migrations_steps_array_json(const char* catalog_json);
 

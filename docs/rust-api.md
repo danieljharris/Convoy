@@ -19,7 +19,7 @@ let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?
 ```
 
 - `MigrationEngine::with_version_path("/meta/schemaVersion")` — forwarded to C++.
-- `MigrateOptions` — optional `from_version` / `to_version`; default detects document version and latest catalog step.
+- `MigrateOptions` — optional `from_version` / `to_version` (integers) or `from_version_string` / `to_version_string` (semver); default detects document version and latest catalog step.
 - `MigrateResult<T>` — `Result<T, String>` for errors.
 - `migrate_atomic_with_warnings` / `validate_with_warnings` — return `MigrateOutcome<T>` with `warnings: Vec<String>` from C++ `Result` warn paths.
 

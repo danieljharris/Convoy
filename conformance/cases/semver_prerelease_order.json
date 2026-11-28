@@ -1,0 +1,19 @@
+{
+  "name": "semver_prerelease_order",
+  "input": {
+    "version": "1.0.0-alpha",
+    "n": 1
+  },
+  "migrations": [
+    {
+      "fromVersion": "1.0.0-alpha",
+      "toVersion": "1.0.0",
+      "ops": [{ "op": "set", "path": "/stable", "value": true }]
+    }
+  ],
+  "expected": {
+    "version": "1.0.0",
+    "n": 1,
+    "stable": true
+  }
+}

@@ -108,9 +108,41 @@ int main() {
     expect(!warns_r.value().empty(), "shadowing warning emitted");
   }
 
+  auto semver_short = convoy::version::parse_semver_string("1.2");
+  expect(!semver_short.isError() && semver_short.value().minor == 2 && semver_short.value().patch == 0,
+         "bare 1.2 is 1.2.0");
+  auto semver_pre_a = convoy::version::parse_semver_string("1.0.0-alpha");
+  auto semver_rel = convoy::version::parse_semver_string("1.0.0");
+  expect(!semver_pre_a.isError() && !semver_rel.isError(),
+         "semver parse pre and release");
+  convoy::Version v_pre;
+  v_pre.repr = convoy::version::Repr::Semver;
+  v_pre.semver = semver_pre_a.value();
+  convoy::Version v_rel;
+  v_rel.repr = convoy::version::Repr::Semver;
+  v_rel.semver = semver_rel.value();
+  expect(v_pre.compare(v_rel) < 0, "prerelease below release");
+
+  const Json semver_migrations = Json::parse(R"([
+    {"fromVersion": "1.2.0", "toVersion": "1.2.1", "ops": [{"op": "set", "path": "/k", "value": 1}]},
+    {"fromVersion": "1.2.1", "toVersion": "1.3.0", "ops": [{"op": "set", "path": "/k", "value": 2}]}
+  ])");
+  Json semver_input{{"version", "1.2.0"}};
+  auto semver_out = engine.migrateAtomic(semver_input, semver_migrations, convoy::MigrateOptions{});
+  expect(!semver_out.isError(), "semver chain migrate");
+  if (!semver_out.isError()) {
+    expect(semver_out.value()["version"] == "1.3.0", "semver bump string version");
+    expect(semver_out.value()["k"] == 2, "semver chain applies ops");
+  }
+
+  const Json mixed = Json::parse(R"([
+    {"fromVersion": 0, "toVersion": "1.0.0", "ops": []}
+  ])");
+  expect(engine.validate(mixed).isError(), "reject mixed int/semver chain");
+
   if (failures != 0) {
     return 1;
   }
-  std::cout << "test_unit: 10 checks ok\n";
+  std::cout << "test_unit: 16 checks ok\n";
   return 0;
 }

@@ -1,0 +1,12 @@
+{
+  "name": "validate_mixed_version_repr",
+  "validate_only": true,
+  "expect_error": true,
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": "1.0.0",
+      "ops": []
+    }
+  ]
+}

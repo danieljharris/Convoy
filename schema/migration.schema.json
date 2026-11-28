@@ -6,8 +6,24 @@
   "required": ["fromVersion", "toVersion", "ops"],
   "properties": {
     "description": { "type": "string" },
-    "fromVersion": { "type": "integer", "minimum": 0 },
-    "toVersion": { "type": "integer", "minimum": 0 },
+    "fromVersion": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0 },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+        }
+      ]
+    },
+    "toVersion": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0 },
+        {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+        }
+      ]
+    },
     "ops": {
       "type": "array",
       "items": { "$ref": "#/$defs/op" }

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cctype>
 #include <functional>
 #include <map>
 #include <optional>
@@ -484,18 +485,356 @@ inline Result<Json> apply_migration_ops(Json& doc, const Json& migration) {
   return Ok(std::move(doc));
 }
 
-inline Result<int> migration_from_version(const Json& migration) {
-  if (!migration.contains("fromVersion")) {
-    return Error("migration missing fromVersion");
+namespace version {
+
+enum class Repr { Integer, Semver };
+
+inline bool is_valid_semver_core(std::string_view core) {
+  if (core.empty()) {
+    return false;
   }
-  return migration.at("fromVersion").get<int>();
+  int dots = 0;
+  for (char c : core) {
+    if (c == '.') {
+      ++dots;
+    } else if (!std::isdigit(static_cast<unsigned char>(c))) {
+      return false;
+    }
+  }
+  return dots >= 0 && dots <= 2;
 }
 
-inline Result<int> migration_to_version(const Json& migration) {
-  if (!migration.contains("toVersion")) {
-    return Error("migration missing toVersion");
+inline Result<std::vector<std::string>> split_dot(std::string_view s) {
+  std::vector<std::string> parts;
+  std::size_t start = 0;
+  for (std::size_t i = 0; i <= s.size(); ++i) {
+    if (i == s.size() || s[i] == '.') {
+      if (i == start) {
+        return Error("invalid semver segment");
+      }
+      parts.emplace_back(s.substr(start, i - start));
+      start = i + 1;
+    }
   }
-  return migration.at("toVersion").get<int>();
+  return Ok(std::move(parts));
+}
+
+inline Result<int> parse_nonneg_int(std::string_view s) {
+  if (s.empty()) {
+    return Error("semver numeric component must not be empty");
+  }
+  if (s.size() > 1 && s.front() == '0') {
+    return Error("semver numeric component must not have leading zeros");
+  }
+  int value = 0;
+  for (char c : s) {
+    if (!std::isdigit(static_cast<unsigned char>(c))) {
+      return Error("semver numeric component must be digits");
+    }
+    value = value * 10 + (c - '0');
+  }
+  return Ok(value);
+}
+
+inline int compare_identifiers(const std::string& a, const std::string& b) {
+  const bool a_num = !a.empty() && std::all_of(a.begin(), a.end(),
+                                               [](unsigned char c) { return std::isdigit(c); });
+  const bool b_num = !b.empty() && std::all_of(b.begin(), b.end(),
+                                               [](unsigned char c) { return std::isdigit(c); });
+  if (a_num && b_num) {
+    auto ai = parse_nonneg_int(a);
+    auto bi = parse_nonneg_int(b);
+    if (ai.isError() || bi.isError()) {
+      return a.compare(b);
+    }
+    if (ai.value() < bi.value()) {
+      return -1;
+    }
+    if (ai.value() > bi.value()) {
+      return 1;
+    }
+    return 0;
+  }
+  if (a_num != b_num) {
+    return a_num ? -1 : 1;
+  }
+  return a.compare(b);
+}
+
+inline int compare_prerelease(const std::string& a, const std::string& b) {
+  if (a.empty() && b.empty()) {
+    return 0;
+  }
+  if (a.empty()) {
+    return 1;
+  }
+  if (b.empty()) {
+    return -1;
+  }
+  const auto split = [](const std::string& s) {
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    for (std::size_t i = 0; i <= s.size(); ++i) {
+      if (i == s.size() || s[i] == '.') {
+        out.emplace_back(s.substr(start, i - start));
+        start = i + 1;
+      }
+    }
+    return out;
+  };
+  const auto ap = split(a);
+  const auto bp = split(b);
+  const std::size_t n = std::max(ap.size(), bp.size());
+  for (std::size_t i = 0; i < n; ++i) {
+    if (i >= ap.size()) {
+      return -1;
+    }
+    if (i >= bp.size()) {
+      return 1;
+    }
+    const int c = compare_identifiers(ap[i], bp[i]);
+    if (c != 0) {
+      return c;
+    }
+  }
+  return 0;
+}
+
+struct Semver {
+  int major = 0;
+  int minor = 0;
+  int patch = 0;
+  std::string prerelease;
+  std::string build;
+  std::string canonical;
+};
+
+inline Result<Semver> parse_semver_string(std::string_view raw) {
+  std::string s(raw);
+  if (s.empty()) {
+    return Error("semver version must not be empty");
+  }
+  std::string build;
+  const std::size_t plus = s.find('+');
+  if (plus != std::string::npos) {
+    build = s.substr(plus + 1);
+    s = s.substr(0, plus);
+  }
+  std::string prerelease;
+  const std::size_t minus = s.find('-');
+  if (minus != std::string::npos) {
+    prerelease = s.substr(minus + 1);
+    s = s.substr(0, minus);
+  }
+  if (!is_valid_semver_core(s)) {
+    return Error("invalid semver version: " + std::string(raw));
+  }
+  auto parts_r = split_dot(s);
+  if (parts_r.isError()) {
+    return Error(parts_r.error().message);
+  }
+  const auto& parts = parts_r.value();
+  if (parts.empty() || parts.size() > 3) {
+    return Error("invalid semver version: " + std::string(raw));
+  }
+  auto maj = parse_nonneg_int(parts[0]);
+  if (maj.isError()) {
+    return Error(maj.error().message);
+  }
+  int minor = 0;
+  int patch = 0;
+  if (parts.size() >= 2) {
+    auto min_r = parse_nonneg_int(parts[1]);
+    if (min_r.isError()) {
+      return Error(min_r.error().message);
+    }
+    minor = min_r.value();
+  }
+  if (parts.size() >= 3) {
+    auto pat_r = parse_nonneg_int(parts[2]);
+    if (pat_r.isError()) {
+      return Error(pat_r.error().message);
+    }
+    patch = pat_r.value();
+  }
+  Semver out{.major = maj.value(), .minor = minor, .patch = patch};
+  out.prerelease = prerelease;
+  out.build = build;
+  out.canonical = std::to_string(out.major) + "." + std::to_string(out.minor) + "." +
+                  std::to_string(out.patch);
+  if (!prerelease.empty()) {
+    out.canonical += "-" + prerelease;
+  }
+  return Ok(std::move(out));
+}
+
+struct Version {
+  Repr repr = Repr::Integer;
+  int integer = 0;
+  Semver semver{};
+
+  static Version from_int(int v) {
+    Version out;
+    out.repr = Repr::Integer;
+    out.integer = v;
+    return out;
+  }
+
+  static Version semver_zero() {
+    Version out;
+    out.repr = Repr::Semver;
+    out.semver = Semver{.major = 0, .minor = 0, .patch = 0, .canonical = "0.0.0"};
+    return out;
+  }
+
+  [[nodiscard]] Json to_json() const {
+    if (repr == Repr::Integer) {
+      return integer;
+    }
+    return semver.canonical;
+  }
+
+  [[nodiscard]] std::string to_string() const {
+    if (repr == Repr::Integer) {
+      return std::to_string(integer);
+    }
+    return semver.canonical;
+  }
+
+  [[nodiscard]] std::string storage_key() const {
+    if (repr == Repr::Integer) {
+      return "i:" + std::to_string(integer);
+    }
+    return "s:" + semver.canonical;
+  }
+
+  static Result<Version> from_json_value(const Json& j, Repr expected) {
+    if (expected == Repr::Integer) {
+      if (!j.is_number_integer()) {
+        return Error("document version must be an integer");
+      }
+      return Ok(from_int(j.get<int>()));
+    }
+    if (!j.is_string()) {
+      return Error("document version must be a semver string");
+    }
+    auto parsed = parse_semver_string(j.get<std::string>());
+    if (parsed.isError()) {
+      return Error(parsed.error().message);
+    }
+    Version out;
+    out.repr = Repr::Semver;
+    out.semver = std::move(parsed).value();
+    return Ok(std::move(out));
+  }
+
+  static Result<Version> parse_migration_field(const Json& migration, const char* key) {
+    if (!migration.contains(key)) {
+      return Error(std::string("migration missing ") + key);
+    }
+    const Json& v = migration.at(key);
+    if (v.is_number_integer()) {
+      if (v.get<int>() < 0) {
+        return Error(std::string(key) + " must be >= 0");
+      }
+      return Ok(from_int(v.get<int>()));
+    }
+    if (v.is_string()) {
+      auto sv = parse_semver_string(v.get<std::string>());
+      if (sv.isError()) {
+        return Error(sv.error().message);
+      }
+      Version out;
+      out.repr = Repr::Semver;
+      out.semver = std::move(sv).value();
+      return Ok(std::move(out));
+    }
+    return Error(std::string(key) + " must be an integer or semver string");
+  }
+
+  [[nodiscard]] int compare(const Version& other) const {
+    if (repr != other.repr) {
+      return repr == Repr::Integer ? -2 : 2;
+    }
+    if (repr == Repr::Integer) {
+      if (integer < other.integer) {
+        return -1;
+      }
+      if (integer > other.integer) {
+        return 1;
+      }
+      return 0;
+    }
+    if (semver.major != other.semver.major) {
+      return semver.major < other.semver.major ? -1 : 1;
+    }
+    if (semver.minor != other.semver.minor) {
+      return semver.minor < other.semver.minor ? -1 : 1;
+    }
+    if (semver.patch != other.semver.patch) {
+      return semver.patch < other.semver.patch ? -1 : 1;
+    }
+    return compare_prerelease(semver.prerelease, other.semver.prerelease);
+  }
+
+  [[nodiscard]] bool equal(const Version& other) const { return compare(other) == 0; }
+};
+
+enum class ChainKind { Integer, Semver };
+
+inline Result<ChainKind> repr_to_kind(Repr r) {
+  if (r == Repr::Integer) {
+    return Ok(ChainKind::Integer);
+  }
+  return Ok(ChainKind::Semver);
+}
+
+inline Result<void> assert_same_repr(const Version& a, const Version& b) {
+  if (a.repr != b.repr) {
+    return Error("mixed integer and semver versions in one chain");
+  }
+  return Ok();
+}
+
+inline Result<ChainKind> migration_chain_kind(const Json& steps) {
+  if (!steps.is_array() || steps.empty()) {
+    return Ok(ChainKind::Integer);
+  }
+  std::optional<ChainKind> kind;
+  for (const auto& m : steps) {
+    for (const char* key : {"fromVersion", "toVersion"}) {
+      if (!m.contains(key)) {
+        continue;
+      }
+      const Json& v = m.at(key);
+      std::optional<Repr> repr;
+      if (v.is_number_integer()) {
+        repr = Repr::Integer;
+      } else if (v.is_string()) {
+        repr = Repr::Semver;
+      } else {
+        return Error("version fields must be integers or semver strings");
+      }
+      if (!kind.has_value()) {
+        kind = repr_to_kind(*repr).value();
+      } else if (*kind != repr_to_kind(*repr).value()) {
+        return Error("mixed integer and semver versions in one chain");
+      }
+    }
+  }
+  return Ok(kind.value_or(ChainKind::Integer));
+}
+
+}  // namespace version
+
+using Version = version::Version;
+
+inline Result<Version> migration_from_version(const Json& migration) {
+  return Version::parse_migration_field(migration, "fromVersion");
+}
+
+inline Result<Version> migration_to_version(const Json& migration) {
+  return Version::parse_migration_field(migration, "toVersion");
 }
 
 inline Result<std::vector<Json>> load_migrations(const Json& migrations) {
@@ -510,48 +849,60 @@ inline Result<std::vector<Json>> load_migrations(const Json& migrations) {
   return Ok(std::move(list));
 }
 
-inline Result<std::vector<const Json*>> plan_chain(const Json& migrations, int from_version, int to_version) {
-  if (from_version == to_version) {
-    return Ok(std::vector<const Json*>{});
-  }
-  if (from_version > to_version) {
-    return Error("downgrades are not supported");
-  }
+inline Result<std::vector<const Json*>> plan_chain(const Json& migrations, const Version& from_version,
+                                                  const Version& to_version) {
   if (!migrations.is_array()) {
     return Error("migrations must be a JSON array");
   }
+  if (from_version.equal(to_version)) {
+    return Ok(std::vector<const Json*>{});
+  }
+  if (from_version.compare(to_version) > 0) {
+    return Error("downgrades are not supported");
+  }
   const Json& arr = migrations;
   std::vector<const Json*> plan;
-  int current = from_version;
-  while (current < to_version) {
+  Version current = from_version;
+  while (current.compare(to_version) < 0) {
     const Json* step = nullptr;
     for (const auto& m : arr) {
       if (!m.contains("fromVersion")) {
         continue;
       }
-      if (m.at("fromVersion").get<int>() == current) {
+      auto from_r = migration_from_version(m);
+      if (from_r.isError()) {
+        return Error(from_r.error().message);
+      }
+      if (from_r.value().equal(current)) {
         step = &m;
         break;
       }
     }
     if (step == nullptr) {
-      return Error("no migration from version " + std::to_string(current));
+      return Error("no migration from version " + current.to_string());
     }
-    const int next = step->at("toVersion").get<int>();
-    if (next <= current) {
-      return Error("non-incremental migration " + std::to_string(current) + " -> " + std::to_string(next));
+    auto to_r = migration_to_version(*step);
+    if (to_r.isError()) {
+      return Error(to_r.error().message);
+    }
+    const Version next = to_r.value();
+    if (next.compare(current) <= 0) {
+      return Error("non-incremental migration " + current.to_string() + " -> " + next.to_string());
+    }
+    if (from_version.repr != next.repr) {
+      return Error("mixed integer and semver versions in one chain");
     }
     plan.push_back(step);
     current = next;
   }
-  if (current != to_version) {
-    return Error("chain does not reach target version " + std::to_string(to_version));
+  if (!current.equal(to_version)) {
+    return Error("chain does not reach target version " + to_version.to_string());
   }
   return Ok(std::move(plan));
 }
 
-inline Result<void> bump_document_version(Json& doc, const std::string& version_path, int to_version) {
-  auto set = pointer::set_at(doc, version_path, to_version);
+inline Result<void> bump_document_version(Json& doc, const std::string& version_path, const Version& to_version) {
+  auto set = pointer::set_at(doc, version_path, to_version.to_json());
   if (set.isError()) {
     return Error(set.error().message);
   }
@@ -577,14 +928,27 @@ inline Result<Json> merge_migration_steps(std::vector<Json> steps) {
     return Ok(Json::array());
   }
   std::sort(steps.begin(), steps.end(), [](const Json& a, const Json& b) {
-    return a.at("fromVersion").get<int>() < b.at("fromVersion").get<int>();
+    const auto av = migration_from_version(a);
+    const auto bv = migration_from_version(b);
+    if (av.isError() || bv.isError()) {
+      return false;
+    }
+    return av.value().compare(bv.value()) < 0;
   });
   Json merged = Json::array();
   for (const auto& step : steps) {
-    const int from_v = step.at("fromVersion").get<int>();
+    auto from_r = migration_from_version(step);
+    if (from_r.isError()) {
+      return Error(from_r.error().message);
+    }
+    const Version from_v = from_r.value();
     for (const auto& existing : merged) {
-      if (existing.at("fromVersion").get<int>() == from_v) {
-        return Error("duplicate migration fromVersion " + std::to_string(from_v));
+      auto existing_from = migration_from_version(existing);
+      if (existing_from.isError()) {
+        return Error(existing_from.error().message);
+      }
+      if (existing_from.value().equal(from_v)) {
+        return Error("duplicate migration fromVersion " + from_v.to_string());
       }
     }
     merged.push_back(step);
@@ -592,31 +956,34 @@ inline Result<Json> merge_migration_steps(std::vector<Json> steps) {
   return Ok(std::move(merged));
 }
 
-/// Document version at `version_path`. Missing pointer → 0; present non-integer → error.
-inline Result<int> read_document_version(const Json& doc, const std::string& version_path) {
+/// Document version at `version_path`. Missing pointer → `0` / `0.0.0` per chain kind.
+inline Result<Version> read_document_version(const Json& doc, const std::string& version_path,
+                                             version::ChainKind kind) {
   auto current = pointer::get_value(doc, version_path);
   if (current.isError()) {
-    return Ok(0);
+    return Ok(kind == version::ChainKind::Integer ? Version::from_int(0) : Version::semver_zero());
   }
-  if (!current.value().is_number_integer()) {
-    return Error("document version must be an integer");
-  }
-  return Ok(current.value().get<int>());
+  const version::Repr expected =
+      kind == version::ChainKind::Integer ? version::Repr::Integer : version::Repr::Semver;
+  return Version::from_json_value(current.value(), expected);
 }
 
-inline Result<int> chain_latest_version(const Json& steps_array) {
+inline Result<Version> chain_latest_version(const Json& steps_array) {
   if (!steps_array.is_array() || steps_array.empty()) {
     return Error("migrations chain is empty");
   }
-  int latest = 0;
+  std::optional<Version> latest;
   for (const auto& m : steps_array) {
     auto to_r = migration_to_version(m);
     if (to_r.isError()) {
       return Error(to_r.error().message);
     }
-    latest = std::max(latest, to_r.value());
+    const Version& v = to_r.value();
+    if (!latest.has_value() || latest->compare(v) < 0) {
+      latest = v;
+    }
   }
-  return Ok(latest);
+  return Ok(*latest);
 }
 
 inline Result<void> validate_migration_shape(const Json& migration) {
@@ -684,8 +1051,13 @@ inline Result<void> validate_migrations_structure(const Json& migrations) {
     return Error(steps_r.error().message);
   }
   const Json& steps = steps_r.value();
-  std::unordered_map<int, int> from_to;
-  std::set<int> from_versions;
+  auto kind_r = version::migration_chain_kind(steps);
+  if (kind_r.isError()) {
+    return Error(kind_r.error().message);
+  }
+  const version::ChainKind kind = kind_r.value();
+  std::map<std::string, Version> from_to;
+  std::vector<Version> from_versions;
   for (const auto& m : steps) {
     auto mig = validate_migration(m);
     if (mig.isError()) {
@@ -699,34 +1071,43 @@ inline Result<void> validate_migrations_structure(const Json& migrations) {
     if (to_r.isError()) {
       return Error(to_r.error().message);
     }
-    const int from_v = from_r.value();
-    const int to_v = to_r.value();
-    if (to_v != from_v + 1) {
-      return Error("version gap: migration must advance by 1 (" + std::to_string(from_v) + " -> " +
-                   std::to_string(to_v) + ")");
+    const Version from_v = from_r.value();
+    const Version to_v = to_r.value();
+    if (version::assert_same_repr(from_v, to_v).isError()) {
+      return Error(version::assert_same_repr(from_v, to_v).error().message);
     }
-    if (from_to.contains(from_v)) {
-      return Error("cycle: duplicate migration fromVersion " + std::to_string(from_v));
+    if (kind == version::ChainKind::Integer) {
+      if (to_v.integer != from_v.integer + 1) {
+        return Error("version gap: migration must advance by 1 (" + from_v.to_string() + " -> " +
+                     to_v.to_string() + ")");
+      }
+    } else if (to_v.compare(from_v) <= 0) {
+      return Error("semver migration must increase (" + from_v.to_string() + " -> " + to_v.to_string() + ")");
     }
-    from_to[from_v] = to_v;
-    from_versions.insert(from_v);
+    const std::string key = from_v.storage_key();
+    if (from_to.contains(key)) {
+      return Error("duplicate migration fromVersion " + from_v.to_string());
+    }
+    from_to[key] = to_v;
+    from_versions.push_back(from_v);
   }
 
   if (from_versions.empty()) {
     return Ok();
   }
 
-  const int min_from = *from_versions.begin();
-  int cursor = min_from;
-  std::set<int> reachable;
-  while (from_to.contains(cursor)) {
-    reachable.insert(cursor);
-    cursor = from_to.at(cursor);
+  std::sort(from_versions.begin(), from_versions.end(),
+            [](const Version& a, const Version& b) { return a.compare(b) < 0; });
+  Version cursor = from_versions.front();
+  std::set<std::string> reachable;
+  while (from_to.contains(cursor.storage_key())) {
+    reachable.insert(cursor.storage_key());
+    cursor = from_to.at(cursor.storage_key());
   }
 
-  for (int orphan : from_versions) {
-    if (!reachable.contains(orphan)) {
-      return Error("unreachable migration fromVersion " + std::to_string(orphan));
+  for (const Version& orphan : from_versions) {
+    if (!reachable.contains(orphan.storage_key())) {
+      return Error("unreachable migration fromVersion " + orphan.to_string());
     }
   }
   return Ok();
@@ -780,7 +1161,27 @@ inline Result<std::vector<std::string>> validate_migrations_with_warnings(const 
 struct MigrateOptions {
   std::optional<int> from_version;
   std::optional<int> to_version;
+  std::optional<std::string> from_version_string;
+  std::optional<std::string> to_version_string;
 };
+
+inline Result<std::optional<Version>> resolve_version_option(
+    const std::optional<int>& as_int, const std::optional<std::string>& as_string) {
+  if (as_string.has_value()) {
+    auto parsed = version::parse_semver_string(*as_string);
+    if (parsed.isError()) {
+      return Error(parsed.error().message);
+    }
+    Version out;
+    out.repr = version::Repr::Semver;
+    out.semver = std::move(parsed).value();
+    return Ok(std::optional<Version>(std::move(out)));
+  }
+  if (as_int.has_value()) {
+    return Ok(std::optional<Version>(Version::from_int(*as_int)));
+  }
+  return Ok(std::optional<Version>{});
+}
 
 class MigrationEngine {
  public:
@@ -811,26 +1212,45 @@ class MigrationEngine {
       return Error(validated.error().message);
     }
 
-    int from_version = 0;
-    if (options.from_version.has_value()) {
-      from_version = *options.from_version;
+    auto kind_r = version::migration_chain_kind(migrations);
+    if (kind_r.isError()) {
+      return Error(kind_r.error().message);
+    }
+    const version::ChainKind kind = kind_r.value();
+
+    Version from_version;
+    auto from_opt =
+        resolve_version_option(options.from_version, options.from_version_string);
+    if (from_opt.isError()) {
+      return Error(from_opt.error().message);
+    }
+    if (from_opt.value().has_value()) {
+      from_version = *from_opt.value();
     } else {
-      auto detected = read_document_version(input, version_path_);
+      auto detected = read_document_version(input, version_path_, kind);
       if (detected.isError()) {
         return Error(detected.error().message);
       }
       from_version = detected.value();
     }
 
-    int to_version = 0;
-    if (options.to_version.has_value()) {
-      to_version = *options.to_version;
+    Version to_version;
+    auto to_opt = resolve_version_option(options.to_version, options.to_version_string);
+    if (to_opt.isError()) {
+      return Error(to_opt.error().message);
+    }
+    if (to_opt.value().has_value()) {
+      to_version = *to_opt.value();
     } else {
       auto latest = chain_latest_version(migrations);
       if (latest.isError()) {
         return Error(latest.error().message);
       }
       to_version = latest.value();
+    }
+
+    if (version::assert_same_repr(from_version, to_version).isError()) {
+      return Error(version::assert_same_repr(from_version, to_version).error().message);
     }
 
     auto plan_r = plan_chain(migrations, from_version, to_version);
@@ -845,8 +1265,11 @@ class MigrationEngine {
         return Error(step.error().message);
       }
       working = std::move(step).value();
-      const int next = migration->at("toVersion").get<int>();
-      auto bumped = bump_document_version(working, version_path_, next);
+      auto next_r = migration_to_version(*migration);
+      if (next_r.isError()) {
+        return Error(next_r.error().message);
+      }
+      auto bumped = bump_document_version(working, version_path_, next_r.value());
       if (bumped.isError()) {
         return Error(bumped.error().message);
       }

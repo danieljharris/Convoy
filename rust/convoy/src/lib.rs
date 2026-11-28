@@ -32,6 +32,8 @@ impl<T> MigrateOutcome<T> {
 pub struct MigrateOptions {
     pub from_version: Option<i64>,
     pub to_version: Option<i64>,
+    pub from_version_string: Option<String>,
+    pub to_version_string: Option<String>,
 }
 
 pub fn migrate_err(message: impl Into<String>) -> MigrateError {
@@ -98,16 +100,28 @@ impl MigrationEngine {
 
         let (has_from, from_v) = option_i64_pair(options.from_version);
         let (has_to, to_v) = option_i64_pair(options.to_version);
+        let c_from_str = options
+            .from_version_string
+            .as_ref()
+            .map(|s| CString::new(s.as_str()).expect("from_version_string contains NUL"));
+        let c_to_str = options
+            .to_version_string
+            .as_ref()
+            .map(|s| CString::new(s.as_str()).expect("to_version_string contains NUL"));
 
         let out = unsafe {
-            ffi::convoy_engine_migrate_atomic(
+            ffi::convoy_engine_migrate_atomic_str(
                 self.raw,
                 c_input.as_ptr(),
                 c_catalog.as_ptr(),
                 has_from,
                 from_v as i32,
+                c_from_str
+                    .as_ref()
+                    .map_or(std::ptr::null(), |c| c.as_ptr()),
                 has_to,
                 to_v as i32,
+                c_to_str.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
             )
         };
         outcome_from_c_str(out)

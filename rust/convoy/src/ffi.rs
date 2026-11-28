@@ -32,6 +32,17 @@ extern "C" {
         has_to_version: c_int,
         to_version: c_int,
     ) -> *mut c_char;
+    pub fn convoy_engine_migrate_atomic_str(
+        engine: *mut ConvoyEngine,
+        input_json: *const c_char,
+        catalog_json: *const c_char,
+        has_from_version: c_int,
+        from_version: c_int,
+        from_version_str: *const c_char,
+        has_to_version: c_int,
+        to_version: c_int,
+        to_version_str: *const c_char,
+    ) -> *mut c_char;
     pub fn convoy_merge_migration_steps_json(steps_json: *const c_char) -> *mut c_char;
     pub fn convoy_migrations_steps_array_json(catalog_json: *const c_char) -> *mut c_char;
     pub fn convoy_free_string(s: *mut c_char);

@@ -131,9 +131,10 @@ extern "C" char* convoy_engine_validate(convoy_engine* engine, const char* catal
   }
 }
 
-extern "C" char* convoy_engine_migrate_atomic(convoy_engine* engine, const char* input_json,
-                                            const char* catalog_json, int has_from_version,
-                                            int from_version, int has_to_version, int to_version) {
+extern "C" char* convoy_engine_migrate_atomic_str(
+    convoy_engine* engine, const char* input_json, const char* catalog_json, int has_from_version,
+    int from_version, const char* from_version_str, int has_to_version, int to_version,
+    const char* to_version_str) {
   if (!engine || !input_json || !catalog_json) {
     return dup_cstr(envelope_error("null engine, input, or catalog").dump());
   }
@@ -141,16 +142,28 @@ extern "C" char* convoy_engine_migrate_atomic(convoy_engine* engine, const char*
     const convoy::Json input = convoy::Json::parse(input_json);
     const convoy::Json catalog = convoy::Json::parse(catalog_json);
     convoy::MigrateOptions options{};
-    if (has_from_version) {
+    if (from_version_str != nullptr && from_version_str[0] != '\0') {
+      options.from_version_string = from_version_str;
+    } else if (has_from_version) {
       options.from_version = from_version;
     }
-    if (has_to_version) {
+    if (to_version_str != nullptr && to_version_str[0] != '\0') {
+      options.to_version_string = to_version_str;
+    } else if (has_to_version) {
       options.to_version = to_version;
     }
     return encode_result<convoy::Json>(engine->engine.migrateAtomic(input, catalog, options));
   } catch (const std::exception& e) {
     return dup_cstr(envelope_error(std::string("JSON parse error: ") + e.what()).dump());
   }
+}
+
+extern "C" char* convoy_engine_migrate_atomic(convoy_engine* engine, const char* input_json,
+                                            const char* catalog_json, int has_from_version,
+                                            int from_version, int has_to_version, int to_version) {
+  return convoy_engine_migrate_atomic_str(engine, input_json, catalog_json, has_from_version,
+                                          from_version, nullptr, has_to_version, to_version,
+                                          nullptr);
 }
 
 extern "C" char* convoy_merge_migration_steps_json(const char* steps_json) {

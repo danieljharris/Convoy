@@ -1,0 +1,25 @@
+{
+  "name": "semver_chain",
+  "input": {
+    "version": "1.2.0",
+    "label": "beta"
+  },
+  "migrations": [
+    {
+      "fromVersion": "1.2.0",
+      "toVersion": "1.2.1",
+      "ops": [{ "op": "set", "path": "/patch", "value": 1 }]
+    },
+    {
+      "fromVersion": "1.2.1",
+      "toVersion": "1.3.0",
+      "ops": [{ "op": "set", "path": "/minor", "value": 3 }]
+    }
+  ],
+  "expected": {
+    "version": "1.3.0",
+    "label": "beta",
+    "patch": 1,
+    "minor": 3
+  }
+}

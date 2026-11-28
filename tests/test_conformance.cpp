@@ -95,8 +95,14 @@ void check_case(const fs::path& path, MigrationEngine& engine, const fs::path& r
   if (test.contains("toVersion")) {
     opts.to_version = test.at("toVersion").get<int>();
   }
+  if (test.contains("toVersionString")) {
+    opts.to_version_string = test.at("toVersionString").get<std::string>();
+  }
   if (test.contains("fromVersionOverride")) {
     opts.from_version = test.at("fromVersionOverride").get<int>();
+  }
+  if (test.contains("fromVersionStringOverride")) {
+    opts.from_version_string = test.at("fromVersionStringOverride").get<std::string>();
   }
 
   auto outcome = engine.migrateAtomic(input, catalog, opts);
