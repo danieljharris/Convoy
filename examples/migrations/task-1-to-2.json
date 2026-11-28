@@ -1,0 +1,17 @@
+{
+  "fromVersion": 1,
+  "toVersion": 2,
+  "description": "Workspace defaults, RFC 6901 renames, settings move, custom counter",
+  "ops": [
+    { "op": "set_if_absent", "path": "/workspace/locale", "value": "en-US" },
+    { "op": "copy", "from": "/title", "to": "/summary" },
+    { "op": "rename", "from": "/extras/note~0draft", "to": "/extras/note-draft" },
+    { "op": "set", "path": "/archived", "value": false },
+    { "op": "move", "from": "/workspace", "to": "/settings" },
+    {
+      "op": "custom",
+      "handler": "conformance_inc",
+      "args": { "path": "/openCount" }
+    }
+  ]
+}

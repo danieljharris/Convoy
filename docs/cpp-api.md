@@ -1,33 +1,20 @@
 # C++ API
 
-Include `<json_migrate/json_migrate.hpp>` and link `json-migrate::json-migrate` (header-only).
+Include **one** header: `<json_migrate.hpp>`, and link `json-migrate::json-migrate` (header-only).
 
-## `MigrationEngine`
+Migration and validation use `result::Result<T>` from vendored **cpp-result** (`Ok`, `Warn`, `Error` with string messages). There is no separate Convoy error type.
 
 ```cpp
-json_migrate::MigrationEngine engine; // default version path "/version"
-engine.registerHandler("my_handler", [](Json& doc, const Json& op) -> json_migrate::MigrateResult<void> { ... });
+#include <json_migrate.hpp>
 
-auto check = engine.validate(migrations);              // Result<void>
-auto out = engine.migrateAtomic(input, migrations, 0, 1); // Result<Json>
+json_migrate::MigrationEngine engine;
+engine.registerHandler("my_handler", [](json_migrate::Json& doc, const json_migrate::Json& op) -> json_migrate::Result<void> {
+  return json_migrate::pointer::set_at(doc, "/x", 1);
+});
+
+json_migrate::Json output = TRY(engine.migrateAtomic(input, catalog));
 ```
 
-Construct with a custom version pointer: `MigrationEngine("/meta/schemaVersion")`.
+`migrate` / `migrateAtomic` accept optional `MigrateOptions`: `from_version` and `to_version`. When omitted, the engine reads the document version (missing pointer → `0`) and migrates through the highest `toVersion` in the catalog.
 
-## Validation
-
-- `validate_migrations(migrations)` — chain structure + handlers
-- `validate_migration(migration)` — per-step ops + derive_enum warnings
-- `validate_derive_enum_op(op, &warnings)` — duplicate `when` errors, shadow warnings
-
-## Free functions
-
-Legacy helpers remain for compatibility:
-
-- `migrate_chain` / `migrate_chain_atomic` — default `MigrationEngine`
-- `plan_chain`, `load_migrations`, `apply_migration_ops`, `apply_op`
-- `registerHandler` / `register_custom_op` — global handler registry
-
-## Errors
-
-Migration failures use `MigrateResult<T>` (`result`-style). Chain planning and validation use `Result<T>` from `cpp-result`.
+Examples may call `result::install_spdlog_status_sink()` (from `<result/spdlog.hpp>`) to log `Warn` / `Error` outcomes; the library itself does not link logging.

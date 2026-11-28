@@ -64,7 +64,7 @@ if(JSON_MIGRATE_BUILD_TESTS)
 endif()
 
 include(GNUInstallDirs)
-install(DIRECTORY include/json_migrate DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(FILES include/json_migrate.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 if(JSON_MIGRATE_USE_VCPKG_DEPS)
   install(TARGETS json-migrate EXPORT json-migrate-targets)
 else()

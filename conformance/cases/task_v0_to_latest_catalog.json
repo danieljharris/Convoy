@@ -1,0 +1,85 @@
+{
+  "name": "task_v0_to_latest_catalog",
+  "input": {
+    "version": 0,
+    "id": "task-1",
+    "title": "Ship release",
+    "legacyPriority": "urgent",
+    "contextHint": "customer",
+    "openCount": 3,
+    "workspace": {},
+    "extras": {
+      "note~draft": true
+    }
+  },
+  "migrations": {
+    "steps": [
+      {
+        "fromVersion": 0,
+        "toVersion": 1,
+        "description": "Add description field and map legacy priority hints",
+        "ops": [
+          {
+            "op": "set_if_absent",
+            "path": "/description",
+            "value": ""
+          },
+          {
+            "op": "derive_enum",
+            "inputs": {
+              "legacyPriority": "/legacyPriority",
+              "contextHint": "/contextHint"
+            },
+            "output": "/priorityBand",
+            "mapping": [
+              {
+                "when": { "legacyPriority": "urgent", "contextHint": "customer" },
+                "value": "critical"
+              },
+              {
+                "when": { "legacyPriority": "urgent" },
+                "value": "high"
+              }
+            ],
+            "default": "normal"
+          },
+          { "op": "remove", "path": "/legacyPriority" },
+          { "op": "remove", "path": "/contextHint" }
+        ]
+      },
+      {
+        "fromVersion": 1,
+        "toVersion": 2,
+        "description": "Workspace defaults, RFC 6901 renames, settings move, custom counter",
+        "ops": [
+          { "op": "set_if_absent", "path": "/workspace/locale", "value": "en-US" },
+          { "op": "copy", "from": "/title", "to": "/summary" },
+          { "op": "rename", "from": "/extras/note~0draft", "to": "/extras/note-draft" },
+          { "op": "set", "path": "/archived", "value": false },
+          { "op": "move", "from": "/workspace", "to": "/settings" },
+          {
+            "op": "custom",
+            "handler": "conformance_inc",
+            "args": { "path": "/openCount" }
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "version": 2,
+    "id": "task-1",
+    "title": "Ship release",
+    "description": "",
+    "priorityBand": "critical",
+    "summary": "Ship release",
+    "archived": false,
+    "openCount": 4,
+    "settings": {
+      "locale": "en-US"
+    },
+    "extras": {
+      "note-draft": true
+    }
+  }
+}

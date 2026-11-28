@@ -1,5 +1,8 @@
 vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 
+# Header-only INTERFACE library: install release package config only.
+set(VCPKG_BUILD_TYPE release)
+
 set(SOURCE_PATH "${CURRENT_PORT_DIR}/../../third_party/cpp-result")
 
 vcpkg_cmake_configure(SOURCE_PATH "${SOURCE_PATH}")
