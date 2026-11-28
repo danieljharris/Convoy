@@ -42,10 +42,7 @@ fn main() {
         for entry in entries.flatten() {
             let lib = entry.path().join("libstdc++.so");
             if lib.exists() {
-                println!(
-                    "cargo:rustc-link-search=native={}",
-                    entry.path().display()
-                );
+                println!("cargo:rustc-link-search=native={}", entry.path().display());
                 break;
             }
         }
@@ -54,5 +51,8 @@ fn main() {
 
     println!("cargo:rerun-if-changed=cpp/convoy_ffi.cpp");
     println!("cargo:rerun-if-changed=cpp/convoy_ffi.h");
-    println!("cargo:rerun-if-changed={}", include.join("convoy.hpp").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        include.join("convoy.hpp").display()
+    );
 }

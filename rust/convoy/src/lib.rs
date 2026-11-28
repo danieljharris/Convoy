@@ -130,7 +130,8 @@ unsafe impl Send for MigrationEngine {}
 unsafe impl Sync for MigrationEngine {}
 
 pub fn merge_migration_steps(steps: Vec<serde_json::Value>) -> MigrateResult<serde_json::Value> {
-    let steps_s = serde_json::to_string(&serde_json::Value::Array(steps)).map_err(|e| e.to_string())?;
+    let steps_s =
+        serde_json::to_string(&serde_json::Value::Array(steps)).map_err(|e| e.to_string())?;
     let c_steps = CString::new(steps_s).expect("steps JSON contains NUL");
     let out = unsafe { ffi::convoy_merge_migration_steps_json(c_steps.as_ptr()) };
     outcome_from_c_str(out).map(|o| o.value)
@@ -162,12 +163,10 @@ fn unit_outcome_from_c_str(ptr: *mut c_char) -> MigrateResult<MigrateOutcome<()>
     };
     let env: Envelope = parse_envelope(&s)?;
     match env {
-        Envelope::Ok { warnings, .. } | Envelope::Warn { warnings, .. } => {
-            Ok(MigrateOutcome {
-                value: (),
-                warnings,
-            })
-        }
+        Envelope::Ok { warnings, .. } | Envelope::Warn { warnings, .. } => Ok(MigrateOutcome {
+            value: (),
+            warnings,
+        }),
         Envelope::Error { message } => Err(message),
     }
 }

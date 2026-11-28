@@ -24,8 +24,8 @@ struct RawEnvelope {
 }
 
 pub fn parse_envelope(json: &str) -> crate::MigrateResult<Envelope> {
-    let raw: RawEnvelope = serde_json::from_str(json)
-        .map_err(|e| format!("invalid FFI envelope JSON: {e}"))?;
+    let raw: RawEnvelope =
+        serde_json::from_str(json).map_err(|e| format!("invalid FFI envelope JSON: {e}"))?;
     let warnings = raw.warnings.unwrap_or_default();
     match raw.status.as_str() {
         "ok" => Ok(Envelope::Ok {
@@ -37,9 +37,7 @@ pub fn parse_envelope(json: &str) -> crate::MigrateResult<Envelope> {
             warnings,
         }),
         "error" => Ok(Envelope::Error {
-            message: raw
-                .message
-                .unwrap_or_else(|| "unknown error".to_string()),
+            message: raw.message.unwrap_or_else(|| "unknown error".to_string()),
         }),
         other => Err(format!("unknown envelope status: {other}")),
     }
