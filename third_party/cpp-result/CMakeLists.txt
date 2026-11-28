@@ -20,14 +20,15 @@ target_compile_features(cpp-result INTERFACE cxx_std_23)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND UNIX AND NOT APPLE)
   # Prefer libstdc++-13 when present (Convoy + devcontainer); libc++ when Clang-only.
   if(EXISTS /usr/include/c++/13/expected)
-    target_include_directories(cpp-result SYSTEM INTERFACE
+    set(_cpp_result_libstdcxx_isystem
       /usr/include/c++/13
       /usr/include/x86_64-linux-gnu/c++/13)
     if(EXISTS /usr/lib/gcc/x86_64-linux-gnu/13/include)
-      target_include_directories(cpp-result SYSTEM INTERFACE
+      list(APPEND _cpp_result_libstdcxx_isystem
         /usr/lib/gcc/x86_64-linux-gnu/13/include
         /usr/include/x86_64-linux-gnu)
     endif()
+    target_include_directories(cpp-result SYSTEM INTERFACE ${_cpp_result_libstdcxx_isystem})
     target_compile_options(cpp-result INTERFACE -stdlib=libstdc++)
     target_link_options(cpp-result INTERFACE -stdlib=libstdc++)
   elseif(EXISTS /usr/include/c++/v1/expected)
