@@ -20,8 +20,14 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND UNIX AND NOT APPLE)
   if(EXISTS /usr/include/c++/13/expected)
     # libstdc++ <expected> requires __cpp_concepts >= 202002L; Clang may report 201907L.
     add_compile_options(-D__cpp_concepts=202002L)
-    add_compile_options(-nostdinc++ -stdlib=libstdc++ -isystem/usr/include
-      -isystem/usr/include/c++/13 -isystem/usr/include/x86_64-linux-gnu/c++/13)
+    # libstdc++ c++/cstdlib uses #include_next <stdlib.h>; Clang needs GCC's
+    # internal include dir and the multiarch C headers, not only /usr/include.
+    add_compile_options(-nostdinc++ -stdlib=libstdc++
+      -isystem/usr/lib/gcc/x86_64-linux-gnu/13/include
+      -isystem/usr/include/x86_64-linux-gnu
+      -isystem/usr/include
+      -isystem/usr/include/c++/13
+      -isystem/usr/include/x86_64-linux-gnu/c++/13)
     add_link_options(-stdlib=libstdc++)
     if(EXISTS /usr/lib/gcc/x86_64-linux-gnu/13/libstdc++.so)
       link_directories(/usr/lib/gcc/x86_64-linux-gnu/13)

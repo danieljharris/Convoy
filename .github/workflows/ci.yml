@@ -65,7 +65,7 @@ jobs:
       - name: Build devcontainer and run test-all
         uses: devcontainers/ci@v0.3
         with:
-          runCmd: TEST_ALL_SKIP_CLANG=1 bash scripts/test-all.sh
+          runCmd: bash scripts/test-all.sh
 
   vcpkg-overlay:
     runs-on: ubuntu-latest

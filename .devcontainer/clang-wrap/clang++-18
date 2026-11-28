@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+real=/usr/lib/llvm-18/bin/clang++-18.wrapped
+use_libcxx=0
+for arg in "$@"; do
+  case "${arg}" in
+    -stdlib=libc++*) use_libcxx=1 ;;
+  esac
+done
+if [ "${use_libcxx}" -eq 0 ]; then
+  set -- -D__cpp_concepts=202002L "$@"
+fi
+exec "${real}" "$@"

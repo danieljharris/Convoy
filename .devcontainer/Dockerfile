@@ -32,6 +32,17 @@ RUN apt-get update \
     && update-alternatives --install /usr/bin/clang clang /usr/bin/clang-18 100 \
     && update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-18 100
 
+# Clang wrappers (danieljharris/cpp-devcontainer): libstdc++ builds get __cpp_concepts.
+COPY clang-wrap/clang-18 clang-wrap/clang++-18 /tmp/clang-wrap/
+RUN set -eux; \
+    upstream="$(readlink -f /usr/bin/clang-18)"; \
+    cp -a "${upstream}" /usr/lib/llvm-18/bin/clang-18.wrapped; \
+    cp -a "$(readlink -f /usr/bin/clang++-18)" /usr/lib/llvm-18/bin/clang++-18.wrapped; \
+    install -m 0755 /tmp/clang-wrap/clang-18 /usr/bin/clang-18; \
+    install -m 0755 /tmp/clang-wrap/clang++-18 /usr/bin/clang++-18; \
+    rm -rf /tmp/clang-wrap; \
+    test -x /usr/lib/llvm-18/bin/clang-18.wrapped
+
 # vcpkg (overlay installs use VCPKG_ROOT + repo ports/)
 RUN git clone --depth 1 https://github.com/microsoft/vcpkg.git /opt/vcpkg \
     && /opt/vcpkg/bootstrap-vcpkg.sh -disableMetrics
