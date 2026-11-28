@@ -116,9 +116,7 @@ impl MigrationEngine {
                 c_catalog.as_ptr(),
                 has_from,
                 from_v as i32,
-                c_from_str
-                    .as_ref()
-                    .map_or(std::ptr::null(), |c| c.as_ptr()),
+                c_from_str.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
                 has_to,
                 to_v as i32,
                 c_to_str.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),

@@ -87,7 +87,10 @@ fn run_case(path: &std::path::Path, engine: &MigrationEngine, repo_root: &std::p
     if let Some(from_v) = test.get("fromVersionOverride").and_then(Value::as_i64) {
         options.from_version = Some(from_v);
     }
-    if let Some(from_s) = test.get("fromVersionStringOverride").and_then(Value::as_str) {
+    if let Some(from_s) = test
+        .get("fromVersionStringOverride")
+        .and_then(Value::as_str)
+    {
         options.from_version_string = Some(from_s.to_string());
     }
 
