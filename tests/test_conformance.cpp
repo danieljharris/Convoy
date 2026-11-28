@@ -1,4 +1,4 @@
-#include <json_migrate.hpp>
+#include <convoy.hpp>
 
 
 #include <filesystem>
@@ -10,10 +10,10 @@
 
 namespace fs = std::filesystem;
 
-using json_migrate::Json;
-using json_migrate::MigrationEngine;
-using json_migrate::MigrateOptions;
-using json_migrate::merge_migration_steps;
+using convoy::Json;
+using convoy::MigrationEngine;
+using convoy::MigrateOptions;
+using convoy::merge_migration_steps;
 
 namespace {
 
@@ -27,20 +27,20 @@ Json read_json(const fs::path& path) {
 }
 
 void register_conformance_custom_ops(MigrationEngine& engine) {
-  engine.registerHandler("conformance_inc", [](Json& doc, const Json& op) -> json_migrate::Result<void> {
+  engine.registerHandler("conformance_inc", [](Json& doc, const Json& op) -> convoy::Result<void> {
     if (!op.contains("args") || !op.at("args").is_object()) {
-      return json_migrate::migrate_error<void>("conformance_inc missing args", "custom");
+      return convoy::migrate_error<void>("conformance_inc missing args", "custom");
     }
     const std::string path = op.at("args").at("path").get<std::string>();
-    auto current = json_migrate::pointer::get_value(doc, path);
+    auto current = convoy::pointer::get_value(doc, path);
     if (current.isError()) {
-      return json_migrate::migrate_error<void>(current.error().message);
+      return convoy::migrate_error<void>(current.error().message);
     }
     if (!current.value().is_number_integer()) {
-      return json_migrate::migrate_error<void>("conformance_inc: integer required", "custom", path);
+      return convoy::migrate_error<void>("conformance_inc: integer required", "custom", path);
     }
     const int next = current.value().get<int>() + 1;
-    return json_migrate::pointer::set_at(doc, path, next);
+    return convoy::pointer::set_at(doc, path, next);
   });
 }
 
@@ -134,8 +134,8 @@ void check_case(const fs::path& path, MigrationEngine& engine, const fs::path& r
 int main() {
   MigrationEngine engine;
   register_conformance_custom_ops(engine);
-  const fs::path cases_dir = fs::path(JSON_MIGRATE_CONFORMANCE_DIR);
-  const fs::path repo_root = fs::path(JSON_MIGRATE_REPO_ROOT);
+  const fs::path cases_dir = fs::path(CONVOY_CONFORMANCE_DIR);
+  const fs::path repo_root = fs::path(CONVOY_REPO_ROOT);
   int count = 0;
   for (const auto& entry : fs::directory_iterator(cases_dir)) {
     if (entry.path().extension() != ".json") {

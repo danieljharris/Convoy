@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace json_migrate {
+namespace convoy {
 
 using Json = nlohmann::json;
 using result::Error;
@@ -872,4 +872,4 @@ inline Result<Json> migrate_chain_atomic(const Json& input, const Json& catalog,
   return engine.migrateAtomic(input, catalog, std::move(options));
 }
 
-}  // namespace json_migrate
+}  // namespace convoy

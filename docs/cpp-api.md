@@ -1,18 +1,18 @@
 # C++ API
 
-Include **one** header: `<json_migrate.hpp>`, and link `json-migrate::json-migrate` (header-only).
+Include **one** header: `<convoy.hpp>`, and link `convoy::convoy` (header-only).
 
 Migration and validation use `result::Result<T>` from vendored **cpp-result** (`Ok`, `Warn`, `Error` with string messages). There is no separate Convoy error type.
 
 ```cpp
-#include <json_migrate.hpp>
+#include <convoy.hpp>
 
-json_migrate::MigrationEngine engine;
-engine.registerHandler("my_handler", [](json_migrate::Json& doc, const json_migrate::Json& op) -> json_migrate::Result<void> {
-  return json_migrate::pointer::set_at(doc, "/x", 1);
+convoy::MigrationEngine engine;
+engine.registerHandler("my_handler", [](convoy::Json& doc, const convoy::Json& op) -> convoy::Result<void> {
+  return convoy::pointer::set_at(doc, "/x", 1);
 });
 
-json_migrate::Json output = TRY(engine.migrateAtomic(input, catalog));
+convoy::Json output = TRY(engine.migrateAtomic(input, catalog));
 ```
 
 `migrate` / `migrateAtomic` accept optional `MigrateOptions`: `from_version` and `to_version`. When omitted, the engine reads the document version (missing pointer → `0`) and migrates through the highest `toVersion` in the catalog.

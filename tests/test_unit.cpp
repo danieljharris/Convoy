@@ -1,10 +1,10 @@
-#include <json_migrate.hpp>
+#include <convoy.hpp>
 
 #include <iostream>
 #include <result/result.hpp>
 
-using json_migrate::Json;
-using json_migrate::MigrationEngine;
+using convoy::Json;
+using convoy::MigrationEngine;
 using result::Ok;
 using result::Result;
 
@@ -54,7 +54,7 @@ int main() {
   MigrationEngine engine;
   Json input{{"version", 0}, {"value", 1}};
   Json snapshot = input;
-  json_migrate::MigrateOptions up_to_one{.to_version = 1};
+  convoy::MigrateOptions up_to_one{.to_version = 1};
   auto migrated_r = engine.migrateAtomic(input, migrations, up_to_one);
   if (migrated_r.isError()) {
     std::cerr << migrated_r.error().message << '\n';
@@ -67,7 +67,7 @@ int main() {
 
   Json bad = input;
   Json before = bad;
-  json_migrate::MigrateOptions up_to_two{.to_version = 2};
+  convoy::MigrateOptions up_to_two{.to_version = 2};
   auto failed = engine.migrateAtomic(bad, migrations, up_to_two);
   expect(failed.isError(), "missing hop should error");
   expect(bad == before, "input untouched on failure");
@@ -84,7 +84,7 @@ int main() {
       {"when": {"legacyTheme": "standard"}, "value": "sunrise"}
     ]
   })");
-  auto dup_when = json_migrate::validate_derive_enum_op(shadow_op, nullptr);
+  auto dup_when = convoy::validate_derive_enum_op(shadow_op, nullptr);
   expect(dup_when.isError(), "duplicate when rejected");
 
   const Json shadow_migrations = Json::parse(R"([
@@ -102,7 +102,7 @@ int main() {
       }]
     }
   ])");
-  auto warns_r = json_migrate::validate_migrations_with_warnings(shadow_migrations);
+  auto warns_r = convoy::validate_migrations_with_warnings(shadow_migrations);
   expect(!warns_r.isError(), "shadow migrations validate");
   if (!warns_r.isError()) {
     expect(!warns_r.value().empty(), "shadowing warning emitted");

@@ -1,4 +1,4 @@
-#include <json_migrate.hpp>
+#include <convoy.hpp>
 
 
 #include <filesystem>
@@ -13,10 +13,10 @@
 
 namespace fs = std::filesystem;
 
-using json_migrate::Json;
-using json_migrate::MigrationEngine;
-using json_migrate::MigrateOptions;
-using json_migrate::merge_migration_steps;
+using convoy::Json;
+using convoy::MigrationEngine;
+using convoy::MigrateOptions;
+using convoy::merge_migration_steps;
 using result::Ok;
 using result::Result;
 
@@ -41,23 +41,23 @@ static Result<Json> load_steps_from_dir(const fs::path& migrations_dir) {
 static Result<Json> load_steps_from_catalog_file(const fs::path& path) {
   Json catalog;
   TRY_ASSIGN(catalog, read_json(path));
-  return json_migrate::migrations_steps_array(catalog);
+  return convoy::migrations_steps_array(catalog);
 }
 
-json_migrate::Result<void> example_inc(Json& doc, const Json& op) {
+convoy::Result<void> example_inc(Json& doc, const Json& op) {
   if (!op.contains("args") || !op.at("args").is_object()) {
-    return json_migrate::migrate_error<void>("example_inc missing args", "custom");
+    return convoy::migrate_error<void>("example_inc missing args", "custom");
   }
   const std::string path = op.at("args").at("path").get<std::string>();
-  auto current = json_migrate::pointer::get_value(doc, path);
+  auto current = convoy::pointer::get_value(doc, path);
   if (current.isError()) {
-    return json_migrate::migrate_error<void>(current.error().message);
+    return convoy::migrate_error<void>(current.error().message);
   }
   if (!current.value().is_number_integer()) {
-    return json_migrate::migrate_error<void>("example_inc: integer required", "custom", path);
+    return convoy::migrate_error<void>("example_inc: integer required", "custom", path);
   }
   const int next = current.value().get<int>() + 1;
-  return json_migrate::pointer::set_at(doc, path, next);
+  return convoy::pointer::set_at(doc, path, next);
 }
 
 static Result<Json> sample_input_v0() {

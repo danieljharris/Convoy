@@ -1,6 +1,4 @@
-use json_migrate::{
-    merge_migration_steps, pointer, MigrateOptions, MigrateResult, MigrationEngine,
-};
+use convoy::{merge_migration_steps, MigrateOptions, MigrateResult, MigrationEngine};
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;
@@ -12,16 +10,23 @@ fn conformance_inc(doc: &mut Value, op: &Value) -> MigrateResult<()> {
         .and_then(Value::as_object)
         .and_then(|a| a.get("path"))
         .and_then(Value::as_str)
-        .ok_or_else(|| json_migrate::migrate_err("conformance_inc missing args.path"))?;
-    let current = pointer::get_value(doc, path)?;
+        .ok_or_else(|| convoy::migrate_err("conformance_inc missing args.path"))?;
+    let current = doc
+        .pointer(path)
+        .ok_or_else(|| convoy::migrate_err("conformance_inc: path not found"))?;
     let n = current
         .as_i64()
-        .ok_or_else(|| json_migrate::migrate_err("conformance_inc: integer required"))?;
-    pointer::set_at(doc, path, Value::from(n + 1))
+        .ok_or_else(|| convoy::migrate_err("conformance_inc: integer required"))?;
+    if let Some(target) = doc.pointer_mut(path) {
+        *target = Value::from(n + 1);
+        Ok(())
+    } else {
+        Err(convoy::migrate_err("conformance_inc: path not found"))
+    }
 }
 
 fn register_conformance_custom_ops(engine: &MigrationEngine) {
-    engine.register_handler("conformance_inc", conformance_inc);
+    engine.register_handler("conformance_inc", Box::new(conformance_inc));
 }
 
 fn load_catalog(test: &Value, repo_root: &std::path::Path) -> Value {

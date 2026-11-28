@@ -1,15 +1,15 @@
 # Architecture
 
-Convoy separates **format** (JSON migration objects + schema), **runtime** (C++ headers and Rust crate), and **conformance** (shared fixtures under `conformance/cases/`).
+Convoy separates **format** (JSON migration objects + schema), **runtime** (C++ header + Rust FFI crate), and **conformance** (shared fixtures under `conformance/cases/`).
 
 ## Components
 
 | Layer | Responsibility |
 |-------|----------------|
 | `schema/migration.schema.json` | Documents required migration shape and op variants |
-| `include/json_migrate.hpp` | Single header-only C++ API |
-| `rust/json-migrate/` | Mirror semantics in Rust |
-| `conformance/cases/` | Executable contract between implementations |
+| `include/convoy.hpp` | Single header-only C++ API (canonical engine) |
+| `rust/convoy/` | Rust bindings: JSON-in/string-out FFI to the same C++ engine |
+| `conformance/cases/` | Executable contract between C++ and Rust |
 
 ## Execution flow
 
@@ -21,4 +21,4 @@ Atomic APIs clone input first; failures leave the caller's original JSON unchang
 
 ## Version pointer
 
-Schema version is not an op. `MigrationEngine` writes the pointer after each successful step so migrations stay declarative and identical across languages.
+Schema version is not an op. `MigrationEngine` writes the pointer after each successful step so migrations stay declarative and identical across languages. Rust achieves parity by calling the C++ engine, not reimplementing ops.

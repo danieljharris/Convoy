@@ -6,7 +6,7 @@
 
 ## Quick start
 
-Convoy is **not** in the official vcpkg registry yet. Use the **overlay ports** in this repo (`ports/json-migrate` and `ports/cpp-result`). On Linux, use **GCC 13+** (`g++-13`) for C++20.
+Convoy is **not** in the official vcpkg registry yet. Use the **overlay ports** in this repo (`ports/convoy` and `ports/cpp-result`). On Linux, use **GCC 13+** (`g++-13`) for C++20.
 
 ### C++ (vcpkg manifest + overlay)
 
@@ -16,7 +16,7 @@ Convoy is **not** in the official vcpkg registry yet. Use the **overlay ports** 
 {
   "name": "my-service",
   "version-string": "0.1.0",
-  "dependencies": ["json-migrate"],
+  "dependencies": ["convoy"],
   "vcpkg-configuration": {
     "overlay-ports": [
       "/path/to/Convoy/ports"
@@ -37,9 +37,9 @@ Replace `/path/to/Convoy` with a clone of [github.com/danieljharris/Convoy](http
 cmake_minimum_required(VERSION 3.20)
 project(my_service LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
-find_package(json-migrate CONFIG REQUIRED)
+find_package(convoy CONFIG REQUIRED)
 add_executable(my_service main.cpp)
-target_link_libraries(my_service PRIVATE json-migrate::json-migrate)
+target_link_libraries(my_service PRIVATE convoy::convoy)
 ```
 
 Configure with the vcpkg toolchain file and build.
@@ -59,16 +59,16 @@ Configure with the vcpkg toolchain file and build.
 `main.cpp` — load the catalog, migrate to **latest** (no target version); use `TRY` for `Result` errors:
 
 ```cpp
-#include <json_migrate.hpp>
+#include <convoy.hpp>
 #include <result/result.hpp>
 
 #include <fstream>
 #include <iostream>
 #include <sstream>
 
-using json_migrate::Json;
-using json_migrate::MigrationEngine;
-using json_migrate::MigrateOptions;
+using convoy::Json;
+using convoy::MigrationEngine;
+using convoy::MigrateOptions;
 using result::Result;
 
 static Result<Json> read_file_json(const char* path) {
@@ -113,16 +113,18 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-json-migrate = { git = "https://github.com/danieljharris/Convoy", path = "rust/json-migrate" }
+convoy = { git = "https://github.com/danieljharris/Convoy", path = "rust/convoy" }
 serde_json = "1"
 ```
+
+You need a **C++23-capable compiler** (GCC 13+ or Clang 18+) on the build machine. Set `CXX=g++-13` if the default `c++` is too old. The crate compiles `convoy.hpp` via `build.rs` and links against vendored headers in the monorepo (`include/`, `third_party/`).
 
 `migrations.json` — same as the C++ quick start.
 
 `src/main.rs`:
 
 ```rust
-use json_migrate::{MigrateOptions, MigrationEngine};
+use convoy::{MigrateOptions, MigrationEngine};
 use serde_json::json;
 use std::fs;
 
@@ -204,11 +206,11 @@ v1 → v2 adds `copy`, `rename`, `set`, `move`, and a registered `custom` handle
 Detect the document version from `/version` (missing → `0`). Omit the target to migrate through the latest step in the catalog.
 
 ```cpp
-#include <json_migrate.hpp>
+#include <convoy.hpp>
 #include <result/result.hpp>
 
-using json_migrate::Json;
-using json_migrate::MigrationEngine;
+using convoy::Json;
+using convoy::MigrationEngine;
 using result::Ok;
 using result::Result;
 
@@ -242,7 +244,7 @@ Full programs: [`examples/cpp_task_chain.cpp`](examples/cpp_task_chain.cpp) (mul
 Same semantics: version from the document, default target = latest step in the catalog.
 
 ```rust
-use json_migrate::{MigrationEngine, MigrateOptions};
+use convoy::{MigrationEngine, MigrateOptions};
 use serde_json::{json, Value};
 
 let catalog = load_migration_chain()?;
@@ -257,11 +259,11 @@ let input = json!({
     "extras": { "note~draft": true }
 });
 let engine = MigrationEngine::new();
-engine.register_handler("conformance_inc", conformance_inc);
+engine.register_handler("conformance_inc", Box::new(conformance_inc));
 let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?;
 ```
 
-`load_migration_chain` and the handler mirror [`examples/rust_task_chain.rs`](examples/rust_task_chain.rs) (`include_str!` for each step file). The `json-migrate` crate lives under [`rust/json-migrate/`](rust/json-migrate/).
+`load_migration_chain` and the handler mirror [`examples/rust_task_chain.rs`](examples/rust_task_chain.rs) (`include_str!` for each step file). The `convoy` crate lives under [`rust/convoy/`](rust/convoy/).
 
 **Shared format:** use the same migration JSON for C++ and Rust; [`conformance/cases/`](conformance/cases/) is the cross-language contract.
 
@@ -274,7 +276,7 @@ let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?
 ```bash
 cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13
 cmake --build build
-target_link_libraries(myapp PRIVATE json-migrate::json-migrate)
+target_link_libraries(myapp PRIVATE convoy::convoy)
 ```
 
 **CMake FetchContent** (pin refs you trust):
@@ -288,12 +290,12 @@ FetchContent_Declare(nlohmann_json
   GIT_REPOSITORY https://github.com/nlohmann/json.git
   GIT_TAG v3.11.3)
 FetchContent_MakeAvailable(cpp-result nlohmann_json)
-# Add Convoy include + link json-migrate::json-migrate from your subdirectory or install tree.
+# Add Convoy include + link convoy::convoy from your subdirectory or install tree.
 ```
 
 Upstream [Cpp-Result](https://github.com/danieljharris/Cpp-Result) is the canonical home for the `result` headers Convoy uses via `TRY_ASSIGN` / `Result<T>`.
 
-**vcpkg overlay** — see [`docs/vcpkg.md`](docs/vcpkg.md) and [`ports/json-migrate/`](ports/json-migrate/). The overlay installs vendored `cpp-result` from this repo; set `JSON_MIGRATE_USE_VCPKG_DEPS=ON` to consume registry `nlohmann-json` and the overlay `cpp-result` port.
+**vcpkg overlay** — see [`docs/vcpkg.md`](docs/vcpkg.md) and [`ports/convoy/`](ports/convoy/). The overlay installs vendored `cpp-result` from this repo; set `CONVOY_USE_VCPKG_DEPS=ON` to consume registry `nlohmann-json` and the overlay `cpp-result` port.
 
 ### Rust
 
@@ -301,7 +303,7 @@ The crate is **not** on crates.io yet. Depend on the Git repo (crate path in the
 
 ```toml
 [dependencies]
-json-migrate = { git = "https://github.com/danieljharris/Convoy", path = "rust/json-migrate" }
+convoy = { git = "https://github.com/danieljharris/Convoy", path = "rust/convoy" }
 serde_json = "1"
 ```
 
@@ -330,9 +332,9 @@ cmake -S . -B build -DCMAKE_CXX_COMPILER=g++-13
 cmake --build build
 ctest --test-dir build --output-on-failure
 
-cd rust/json-migrate
-cargo test
-cargo clippy --all-targets -- -D warnings
+cd rust/convoy
+CXX=g++-13 cargo test
+CXX=g++-13 cargo clippy --all-targets -- -D warnings
 ```
 
 Details: [`docs/testing.md`](docs/testing.md). CI runs GCC, Clang, Rust, and vcpkg overlay jobs (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
@@ -341,8 +343,8 @@ Details: [`docs/testing.md`](docs/testing.md). CI runs GCC, Clang, Rust, and vcp
 
 | Path | Purpose |
 |------|---------|
-| `include/json_migrate.hpp` | Single public C++ header |
-| `rust/json-migrate/` | Rust crate |
+| `include/convoy.hpp` | Single public C++ header |
+| `rust/convoy/` | Rust FFI crate (wraps `convoy.hpp`) |
 | `conformance/cases/` | Shared cross-language fixtures |
 | `examples/migrations/` | Example migration JSON |
 | `ports/` | vcpkg overlay ports |

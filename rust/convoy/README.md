@@ -1,0 +1,12 @@
+# convoy (Rust crate)
+
+Thin Rust bindings over the header-only C++ engine in [`include/convoy.hpp`](../../include/convoy.hpp). The migration logic is **not** reimplemented in Rust; `build.rs` compiles `cpp/convoy_ffi.cpp` via the [`cc`](https://crates.io/crates/cc) crate and exchanges JSON as strings at the FFI boundary.
+
+## Requirements
+
+- **C++20 compiler** (GCC 13+, Clang 18+, or equivalent) on `PATH` as `c++` / `g++` / `clang++`
+- Git dependency must use the monorepo path: `path = "rust/convoy"` so `../../include` and `third_party/` resolve
+
+## Why `cc` instead of `cxx`
+
+`cxx` excels at typed Rust↔C++ interop for stable C++ APIs, but Convoy’s engine is a large header-only template surface (`MigrationEngine`, `nlohmann::json`, `result::Result`). A small **C ABI shim** plus JSON strings keeps one compilation unit, avoids generating bridges for every method, and gives a direct path for **Rust function pointers** as custom op handlers.

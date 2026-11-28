@@ -10,7 +10,7 @@ if(CMAKE_CXX_COMPILER MATCHES "clang\\+\\+" AND UNIX AND NOT APPLE AND EXISTS /u
   set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_clang_link}")
 endif()
 
-project(json-migrate VERSION 0.1.0 LANGUAGES CXX)
+project(convoy VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,9 +29,9 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND UNIX AND NOT APPLE)
   endif()
 endif()
 
-option(JSON_MIGRATE_USE_VCPKG_DEPS "Use find_package for nlohmann_json and cpp-result" OFF)
+option(CONVOY_USE_VCPKG_DEPS "Use find_package for nlohmann_json and cpp-result" OFF)
 
-if(JSON_MIGRATE_USE_VCPKG_DEPS)
+if(CONVOY_USE_VCPKG_DEPS)
   find_package(nlohmann_json CONFIG REQUIRED)
   find_package(cpp-result CONFIG REQUIRED)
 else()
@@ -44,48 +44,48 @@ else()
     $<INSTALL_INTERFACE:include>)
 endif()
 
-add_library(json-migrate INTERFACE)
-add_library(json-migrate::json-migrate ALIAS json-migrate)
-target_include_directories(json-migrate INTERFACE
+add_library(convoy INTERFACE)
+add_library(convoy::convoy ALIAS convoy)
+target_include_directories(convoy INTERFACE
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
-target_link_libraries(json-migrate INTERFACE cpp-result::cpp-result nlohmann_json::nlohmann_json)
-target_compile_features(json-migrate INTERFACE cxx_std_20)
+target_link_libraries(convoy INTERFACE cpp-result::cpp-result nlohmann_json::nlohmann_json)
+target_compile_features(convoy INTERFACE cxx_std_20)
 
-option(JSON_MIGRATE_BUILD_EXAMPLES "Build examples" ON)
-if(JSON_MIGRATE_BUILD_EXAMPLES)
+option(CONVOY_BUILD_EXAMPLES "Build examples" ON)
+if(CONVOY_BUILD_EXAMPLES)
   add_subdirectory(examples)
 endif()
 
-option(JSON_MIGRATE_BUILD_TESTS "Build tests" ON)
-if(JSON_MIGRATE_BUILD_TESTS)
+option(CONVOY_BUILD_TESTS "Build tests" ON)
+if(CONVOY_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests)
 endif()
 
 include(GNUInstallDirs)
-install(FILES include/json_migrate.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-if(JSON_MIGRATE_USE_VCPKG_DEPS)
-  install(TARGETS json-migrate EXPORT json-migrate-targets)
+install(FILES include/convoy.hpp DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+if(CONVOY_USE_VCPKG_DEPS)
+  install(TARGETS convoy EXPORT convoy-targets)
 else()
   install(DIRECTORY third_party/nlohmann/include/nlohmann DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-  install(TARGETS json-migrate nlohmann_json cpp-result EXPORT json-migrate-targets)
+  install(TARGETS convoy nlohmann_json cpp-result EXPORT convoy-targets)
 endif()
-install(EXPORT json-migrate-targets
-  FILE json-migrate-targets.cmake
-  NAMESPACE json-migrate::
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/json-migrate)
+install(EXPORT convoy-targets
+  FILE convoy-targets.cmake
+  NAMESPACE convoy::
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/convoy)
 
 include(CMakePackageConfigHelpers)
 configure_package_config_file(
-  cmake/json-migrate-config.cmake.in
-  ${CMAKE_CURRENT_BINARY_DIR}/json-migrate-config.cmake
-  INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/json-migrate)
+  cmake/convoy-config.cmake.in
+  ${CMAKE_CURRENT_BINARY_DIR}/convoy-config.cmake
+  INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/convoy)
 write_basic_package_version_file(
-  json-migrate-config-version.cmake
+  convoy-config-version.cmake
   VERSION ${PROJECT_VERSION}
   COMPATIBILITY SameMajorVersion)
 install(FILES
-  ${CMAKE_CURRENT_BINARY_DIR}/json-migrate-config.cmake
-  ${CMAKE_CURRENT_BINARY_DIR}/json-migrate-config-version.cmake
-  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/json-migrate)
+  ${CMAKE_CURRENT_BINARY_DIR}/convoy-config.cmake
+  ${CMAKE_CURRENT_BINARY_DIR}/convoy-config-version.cmake
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/convoy)

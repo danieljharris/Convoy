@@ -34,8 +34,12 @@ jobs:
 
   rust:
     runs-on: ubuntu-latest
+    env:
+      CXX: g++-13
     steps:
       - uses: actions/checkout@v4
+      - name: Install C++ toolchain
+        run: sudo apt-get update && sudo apt-get install -y g++-13 gcc-13 libstdc++-13-dev
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -45,13 +49,13 @@ jobs:
         with:
           components: clippy, rustfmt
       - name: Test
-        working-directory: rust/json-migrate
+        working-directory: rust/convoy
         run: cargo test
       - name: Clippy
-        working-directory: rust/json-migrate
+        working-directory: rust/convoy
         run: cargo clippy --all-targets -- -D warnings
       - name: Rustfmt
-        working-directory: rust/json-migrate
+        working-directory: rust/convoy
         run: cargo fmt --check
 
   vcpkg-overlay:
@@ -64,9 +68,9 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/microsoft/vcpkg.git /tmp/vcpkg
           /tmp/vcpkg/bootstrap-vcpkg.sh -disableMetrics
-      - name: Overlay install json-migrate
+      - name: Overlay install convoy
         run: |
-          /tmp/vcpkg/vcpkg install cpp-result json-migrate \
+          /tmp/vcpkg/vcpkg install cpp-result convoy \
             --overlay-ports="${{ github.workspace }}/ports" \
             --triplet x64-linux
         env:

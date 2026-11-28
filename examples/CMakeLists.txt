@@ -1,7 +1,7 @@
 find_package(spdlog CONFIG QUIET)
 
 add_executable(cpp_task_chain cpp_task_chain.cpp)
-target_link_libraries(cpp_task_chain PRIVATE json-migrate::json-migrate)
+target_link_libraries(cpp_task_chain PRIVATE convoy::convoy)
 if(TARGET spdlog::spdlog)
   target_link_libraries(cpp_task_chain PRIVATE spdlog::spdlog)
   target_compile_definitions(cpp_task_chain PRIVATE CONVOY_EXAMPLE_SPDLOG=1)
@@ -9,7 +9,7 @@ endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   add_executable(cpp_task_chain_try_expr cpp_task_chain_try_expr.cpp)
-  target_link_libraries(cpp_task_chain_try_expr PRIVATE json-migrate::json-migrate)
+  target_link_libraries(cpp_task_chain_try_expr PRIVATE convoy::convoy)
   if(TARGET spdlog::spdlog)
     target_link_libraries(cpp_task_chain_try_expr PRIVATE spdlog::spdlog)
     target_compile_definitions(cpp_task_chain_try_expr PRIVATE CONVOY_EXAMPLE_SPDLOG=1)

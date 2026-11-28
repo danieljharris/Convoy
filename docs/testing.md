@@ -20,12 +20,15 @@ Repeat with `clang++-18` for libc++ coverage where CI configures libstdc++ 13 he
 ## Rust
 
 ```bash
-cd rust/json-migrate
-cargo test
+cd rust/convoy
+CXX=g++-13 cargo test
+CXX=g++-13 cargo clippy --all-targets -- -D warnings
 ```
 
-- Unit tests in `src/engine.rs`
-- Integration: `tests/conformance.rs`, `tests/schema_validation.rs`
+Requires GCC 13+ (or Clang 18+) so `build.rs` can compile `convoy.hpp` and vendored `cpp-result` (C++23).
+
+- Integration: `tests/conformance.rs` (same `conformance/cases/` as C++)
+- `tests/schema_validation.rs` shells out to `scripts/validate-migrations-schema.sh`
 
 ## Conformance fixtures
 
@@ -34,4 +37,4 @@ Each case includes `migrations` (array). Optional fields:
 - `expect_error` — migration or validation must fail
 - `validate_only` — only `engine.validate(migrations)` is run
 
-15 cases as of the camelCase format (including four validation-only cases).
+18 task and validation cases. C++ and Rust both exercise the same JSON contract; Rust drives the shared C++ engine via FFI.

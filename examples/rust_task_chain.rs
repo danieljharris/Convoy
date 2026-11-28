@@ -1,4 +1,4 @@
-use json_migrate::{merge_migration_steps, pointer, MigrateOptions, MigrationEngine, MigrateResult};
+use convoy::{merge_migration_steps, MigrateOptions, MigrationEngine, MigrateResult};
 use serde_json::{json, Value};
 
 const STEP_0: &str = include_str!("migrations/task-0-to-1.json");
@@ -10,12 +10,19 @@ fn conformance_inc(doc: &mut Value, op: &Value) -> MigrateResult<()> {
         .and_then(Value::as_object)
         .and_then(|a| a.get("path"))
         .and_then(Value::as_str)
-        .ok_or_else(|| json_migrate::migrate_err("conformance_inc missing args.path"))?;
-    let current = pointer::get_value(doc, path)?;
+        .ok_or_else(|| convoy::migrate_err("conformance_inc missing args.path"))?;
+    let current = doc
+        .pointer(path)
+        .ok_or_else(|| convoy::migrate_err("conformance_inc: path not found"))?;
     let n = current
         .as_i64()
-        .ok_or_else(|| json_migrate::migrate_err("conformance_inc: integer required"))?;
-    pointer::set_at(doc, path, Value::from(n + 1))
+        .ok_or_else(|| convoy::migrate_err("conformance_inc: integer required"))?;
+    if let Some(target) = doc.pointer_mut(path) {
+        *target = Value::from(n + 1);
+        Ok(())
+    } else {
+        Err(convoy::migrate_err("conformance_inc: path not found"))
+    }
 }
 
 fn load_steps_from_embedded_files() -> Result<Value, Box<dyn std::error::Error>> {
@@ -26,7 +33,7 @@ fn load_steps_from_embedded_files() -> Result<Value, Box<dyn std::error::Error>>
 
 fn load_steps_from_catalog_file() -> Result<Value, Box<dyn std::error::Error>> {
     let catalog = serde_json::from_str::<Value>(include_str!("migrations/task-chain.json"))?;
-    Ok(json_migrate::migrations_steps_array(&catalog)?)
+    Ok(convoy::migrations_steps_array(&catalog)?)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -49,7 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let snapshot = input.clone();
     let engine = MigrationEngine::new();
-    engine.register_handler("conformance_inc", conformance_inc);
+    engine.register_handler("conformance_inc", Box::new(conformance_inc));
     let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?;
     println!("{}", serde_json::to_string_pretty(&output)?);
     assert_eq!(input, snapshot);

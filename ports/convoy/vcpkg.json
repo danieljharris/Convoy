@@ -1,5 +1,5 @@
 {
-  "name": "json-migrate",
+  "name": "convoy",
   "version": "0.1.0",
   "description": "Convoy: header-only JSON schema migration library (C++20)",
   "homepage": "https://github.com/danieljharris/Convoy",

@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/convoy-vcpkg.marker")
+  include(CMakeFindDependencyMacro)
+  find_dependency(cpp-result CONFIG)
+  find_dependency(nlohmann_json CONFIG)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/convoy-targets.cmake")
+check_required_components(convoy)

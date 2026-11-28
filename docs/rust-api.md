@@ -1,14 +1,26 @@
 # Rust API
 
+The `convoy` crate is a **thin FFI wrapper** around `include/convoy.hpp` (not a second implementation). `build.rs` compiles `rust/convoy/cpp/convoy_ffi.cpp` and exchanges JSON as UTF-8 strings.
+
+**Requirements:** GCC 13+ or Clang 18+ on `PATH` (set `CXX` if needed). The monorepo git dependency must use `path = "rust/convoy"`.
+
 ```rust
-use json_migrate::{MigrateOptions, MigrationEngine};
+use convoy::{MigrateOptions, MigrationEngine, MigrateResult};
 
 let engine = MigrationEngine::new();
-engine.register_handler("my_handler", my_handler);
+engine.register_handler(
+    "my_handler",
+    Box::new(|doc, op| -> MigrateResult<()> {
+        // mutate doc (serde_json::Value) using op
+        Ok(())
+    }),
+);
 let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?;
 ```
 
-`MigrationEngine::with_version_path("/meta/schemaVersion")` overrides the default `/version` pointer. `MigrateOptions::default()` auto-detects the document version and targets the latest catalog step; set `from_version` or `to_version` to override.
+- `MigrationEngine::with_version_path("/meta/schemaVersion")` — forwarded to C++.
+- `MigrateOptions` — optional `from_version` / `to_version`; default detects document version and latest catalog step.
+- `MigrateResult<T>` — `Result<T, String>` for errors.
+- `migrate_atomic_with_warnings` / `validate_with_warnings` — return `MigrateOutcome<T>` with `warnings: Vec<String>` from C++ `Result` warn paths.
 
-- `MigrateResult<T>` — alias for `Result<T, String>` (message-only errors, aligned with C++ `StatusIssue` text).
-- Validation warnings are returned separately via `validate_migrations_with_warnings` as `Vec<String>`; `set_if_absent` no-ops stay `Ok(())` because Rust has no built-in tri-state `Result`.
+Custom handlers are Rust closures stored in a process-local registry; C++ `custom` ops call back into Rust via `convoy_invoke_rust_handler`.

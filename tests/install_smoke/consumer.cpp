@@ -1,4 +1,4 @@
-#include <json_migrate.hpp>
+#include <convoy.hpp>
 
 #include <iostream>
 
@@ -13,8 +13,8 @@ int main() {
       ]
     }
   ])");
-  json_migrate::MigrationEngine engine;
-  json_migrate::MigrateOptions opts{.to_version = 1};
+  convoy::MigrationEngine engine;
+  convoy::MigrateOptions opts{.to_version = 1};
   auto out = engine.migrateAtomic(input, migrations, opts);
   if (out.isError()) {
     return 1;
