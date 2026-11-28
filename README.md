@@ -81,13 +81,22 @@ static Result<Json> read_file_json(const char* path) {
   return Json::parse(buffer.str());
 }
 
-int main() {
+Result<int> run_quickstart() {
   Json catalog = TRY(read_file_json("migrations.json"));
   Json input = Json{{"version", 0}, {"value", 1}};
   MigrationEngine engine;
   Json output = TRY(engine.migrateAtomic(input, catalog, MigrateOptions{}));
   std::cout << output.dump() << '\n';
-  return 0;
+  return Ok(0);
+}
+
+int main() {
+  auto done = run_quickstart();
+  if (done.isError()) {
+    std::cerr << done.error().message << '\n';
+    return 1;
+  }
+  return done.value();
 }
 ```
 
