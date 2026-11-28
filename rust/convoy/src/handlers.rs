@@ -19,9 +19,7 @@ pub fn install_handler(name: String, handler: CustomOpFn) {
 /// Returns `Ok(warning_messages)` on success (warnings from the handler itself are not used here;
 /// C++ `Warn` on custom ops is surfaced via status).
 pub fn dispatch(name: &str, doc: &mut Value, op: &Value) -> crate::MigrateResult<Vec<String>> {
-    let mut guard = registry()
-        .lock()
-        .expect("handler registry poisoned");
+    let mut guard = registry().lock().expect("handler registry poisoned");
     let handler = guard
         .get_mut(name)
         .ok_or_else(|| format!("missing Rust handler: {name}"))?;

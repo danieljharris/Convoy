@@ -19,8 +19,10 @@ extern "C" {
     pub fn convoy_engine_create(version_path: *const c_char) -> *mut ConvoyEngine;
     pub fn convoy_engine_destroy(engine: *mut ConvoyEngine);
     pub fn convoy_engine_register_rust_handler(handler_name: *const c_char);
-    pub fn convoy_engine_validate(engine: *mut ConvoyEngine, catalog_json: *const c_char)
-        -> *mut c_char;
+    pub fn convoy_engine_validate(
+        engine: *mut ConvoyEngine,
+        catalog_json: *const c_char,
+    ) -> *mut c_char;
     pub fn convoy_engine_migrate_atomic(
         engine: *mut ConvoyEngine,
         input_json: *const c_char,
