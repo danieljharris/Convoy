@@ -339,6 +339,25 @@ CXX=g++-13 cargo clippy --all-targets -- -D warnings
 
 Details: [`docs/testing.md`](docs/testing.md). CI runs GCC, Clang, Rust, and vcpkg overlay jobs (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
+## Development
+
+Open this repository in a [Dev Container](https://containers.dev/) (VS Code or compatible editor: **Dev Containers: Reopen in Container**). The image under `.devcontainer/` installs GCC 13, Clang 18, CMake, Ninja, Node (for AJV schema tests), vcpkg (`VCPKG_ROOT=/opt/vcpkg`), and Rust stable with clippy and rustfmt. `CXX` defaults to `g++-13`.
+
+Run the full smoke suite from the repo root:
+
+```bash
+bash scripts/test-all.sh
+```
+
+Overlay vcpkg installs (same as CI) use ports in this repo:
+
+```bash
+"${VCPKG_ROOT}/vcpkg" install convoy cpp-result \
+  --overlay-ports="${PWD}/ports" --triplet x64-linux
+```
+
+The shared C++ devcontainer patterns live in [github.com/danieljharris/cpp-devcontainer](https://github.com/danieljharris/cpp-devcontainer); Convoy keeps a project-local image tuned for GCC 13 and the Rust FFI crate.
+
 ## Repository layout
 
 | Path | Purpose |

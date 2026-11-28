@@ -1,0 +1,30 @@
+{
+  "name": "Convoy (C++23 + Rust)",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "CXX": "g++-13",
+    "CC": "gcc-13",
+    "VCPKG_ROOT": "/opt/vcpkg",
+    "VCPKG_FORCE_SYSTEM_BINARIES": "1"
+  },
+  "postCreateCommand": "bash -lc 'rustc --version && cmake --version && ninja --version && echo Devcontainer ready'",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "cmake.configureSettings": {
+          "CMAKE_CXX_COMPILER": "g++-13",
+          "CMAKE_EXPORT_COMPILE_COMMANDS": true
+        }
+      },
+      "extensions": [
+        "ms-vscode.cpptools",
+        "ms-vscode.cmake-tools",
+        "rust-lang.rust-analyzer"
+      ]
+    }
+  }
+}

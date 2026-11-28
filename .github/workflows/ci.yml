@@ -58,6 +58,15 @@ jobs:
         working-directory: rust/convoy
         run: cargo fmt --check
 
+  devcontainer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build devcontainer and run test-all
+        uses: devcontainers/ci@v0.3
+        with:
+          runCmd: bash scripts/test-all.sh
+
   vcpkg-overlay:
     runs-on: ubuntu-latest
     steps:
