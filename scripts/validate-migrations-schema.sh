@@ -22,11 +22,11 @@ validate_migration_object() {
 
 extract_migration_steps() {
   local file="$1"
-  if jq -e 'type == "object" and has("steps")' "${file}" >/dev/null 2>&1; then
-    jq -c '.steps[]' "${file}"
+  if jq -e 'type == "array"' "${file}" >/dev/null 2>&1; then
+    jq -c '.[]' "${file}"
     return
   fi
-  validate_migration_object "${file}" "${file}" >/dev/null
+  jq -c '.' "${file}"
 }
 
 TMPDIR_VALIDATION="$(mktemp -d)"
@@ -46,11 +46,7 @@ for case_file in "${ROOT}"/conformance/cases/*.json; do
   if jq -e '.migrationFiles' "${case_file}" >/dev/null 2>&1; then
     continue
   fi
-  if jq -e '.migrations.steps' "${case_file}" >/dev/null 2>&1; then
-    mapfile -t migrations < <(jq -c '.migrations.steps[]' "${case_file}")
-  else
-    mapfile -t migrations < <(jq -c '.migrations[]' "${case_file}" 2>/dev/null || true)
-  fi
+  mapfile -t migrations < <(jq -c '.migrations[]' "${case_file}" 2>/dev/null || true)
   if [[ ${#migrations[@]} -eq 0 ]]; then
     continue
   fi

@@ -1,12 +1,12 @@
 # Examples
 
-Task migrations live under `examples/migrations/`: `task-0-to-1.json`, `task-1-to-2.json`, and the combined catalog `task-chain.json` (`{"steps":[...]}`). C++ loads them from disk; Rust embeds the same bytes with `include_str!`.
+Task migrations live under `examples/migrations/`: `task-0-to-1.json`, `task-1-to-2.json`, and the combined chain `task-chain.json` (top-level JSON **array**). C++ loads them from disk; Rust embeds the same bytes with `include_str!`.
 
 | Path | Description |
 |------|-------------|
 | `examples/migrations/task-0-to-1.json` | v0→v1: `set_if_absent`, `derive_enum`, `remove` |
 | `examples/migrations/task-1-to-2.json` | v1→v2: `copy`, `rename`, `set`, `move`, `custom` |
-| `examples/migrations/task-chain.json` | Both steps in one `{"steps":[...]}` catalog |
+| `examples/migrations/task-chain.json` | Both steps in one chained array file |
 | `examples/cpp_task_chain.cpp` | Multi-file chain 0→latest; pass `--catalog` for `task-chain.json` |
 | `examples/cpp_task_chain_try_expr.cpp` | Same flow with try-expression `TRY` (GCC/Clang) |
 | `examples/rust_task_chain.rs` | Rust equivalent (`--catalog` for bundled chain file) |

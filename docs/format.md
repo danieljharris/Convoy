@@ -13,11 +13,10 @@ Validated by `schema/migration.schema.json` (JSON Schema draft 2020-12).
 
 ## Chain / catalog
 
-A **catalog** is any of:
+A **catalog** is either:
 
-- a JSON **array** of migration objects;
-- a wrapper `{"steps": [ ... ]}` (one file can hold the whole chain);
-- a **single** migration object (one hop).
+- a JSON **array** of migration objects (a chained migration **file** on disk is always this shape);
+- a **single** migration object (one hop), normalized to a one-element array at runtime.
 
 Load several files and merge with `merge_migration_steps` (sorts by `fromVersion`, rejects duplicates). Runtimes normalize catalogs with `migrations_steps_array` before validate/migrate.
 

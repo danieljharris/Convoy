@@ -12,8 +12,7 @@
       "note~draft": true
     }
   },
-  "migrations": {
-    "steps": [
+  "migrations": [
       {
         "fromVersion": 0,
         "toVersion": 1,
@@ -64,8 +63,7 @@
           }
         ]
       }
-    ]
-  },
+  ],
   "expected": {
     "version": 2,
     "id": "task-1",

@@ -9,12 +9,6 @@ pub fn migrations_steps_array(catalog: &Value) -> MigrateResult<Value> {
         return Ok(Value::Array(arr.clone()));
     }
     if let Some(obj) = catalog.as_object() {
-        if let Some(steps) = obj.get("steps") {
-            if !steps.is_array() {
-                return Err(migrate_err("migrations.steps must be a JSON array"));
-            }
-            return Ok(steps.clone());
-        }
         if obj.contains_key("fromVersion")
             && obj.contains_key("toVersion")
             && obj.contains_key("ops")
@@ -23,7 +17,7 @@ pub fn migrations_steps_array(catalog: &Value) -> MigrateResult<Value> {
         }
     }
     Err(migrate_err(
-        "migrations must be a step array, {\"steps\":[...]}, or one step object",
+        "migrations must be a JSON array of steps or one step object",
     ))
 }
 

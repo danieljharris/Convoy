@@ -559,23 +559,17 @@ inline Result<void> bump_document_version(Json& doc, const std::string& version_
 }
 
 /// Normalize a catalog to a plain JSON array of migration steps.
-/// Accepts: `[{...}]`, `{"steps":[{...}]}`, or a single step object.
+/// Accepts a step array `[{...}]` or a single step object.
 inline Result<Json> migrations_steps_array(const Json& catalog) {
   if (catalog.is_array()) {
     return Ok(catalog);
   }
   if (catalog.is_object()) {
-    if (catalog.contains("steps")) {
-      if (!catalog.at("steps").is_array()) {
-        return Error("migrations.steps must be a JSON array");
-      }
-      return Ok(catalog.at("steps"));
-    }
     if (catalog.contains("fromVersion") && catalog.contains("toVersion") && catalog.contains("ops")) {
       return Ok(Json::array({catalog}));
     }
   }
-  return Error("migrations must be a step array, {\"steps\":[...]}, or one step object");
+  return Error("migrations must be a JSON array of steps or one step object");
 }
 
 inline Result<Json> merge_migration_steps(std::vector<Json> steps) {

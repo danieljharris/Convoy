@@ -171,7 +171,7 @@ Convoy’s canonical examples use a **versioned task document** (`id`, `title`, 
 
 ## Example migration
 
-The unified scenario is a **task record** evolving **v0 → v2** (every built-in op appears across the chain). Canonical files: [`examples/migrations/task-0-to-1.json`](examples/migrations/task-0-to-1.json), [`examples/migrations/task-1-to-2.json`](examples/migrations/task-1-to-2.json), and [`examples/migrations/task-chain.json`](examples/migrations/task-chain.json) (`{"steps":[...]}` — shared with conformance).
+The unified scenario is a **task record** evolving **v0 → v2** (every built-in op appears across the chain). Canonical files: [`examples/migrations/task-0-to-1.json`](examples/migrations/task-0-to-1.json), [`examples/migrations/task-1-to-2.json`](examples/migrations/task-1-to-2.json), and [`examples/migrations/task-chain.json`](examples/migrations/task-chain.json) (top-level step **array** — shared with conformance).
 
 v0 → v1 (excerpt — `set_if_absent` description, `derive_enum` priority, `remove` legacy fields):
 
