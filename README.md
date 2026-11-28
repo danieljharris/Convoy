@@ -349,6 +349,8 @@ Run the full smoke suite from the repo root:
 bash scripts/test-all.sh
 ```
 
+By default this configures and runs **ctest** with **g++-13** and **clang++-18**, then the Rust checks. If Clang fails in a minimal image (Convoy’s libstdc++ `nostdinc++` workaround), set `TEST_ALL_SKIP_CLANG=1` and rely on the **`cpp-clang`** CI job; the devcontainer CI job sets that skip while still exercising GCC and Rust inside the image.
+
 Overlay vcpkg installs (same as CI) use ports in this repo:
 
 ```bash

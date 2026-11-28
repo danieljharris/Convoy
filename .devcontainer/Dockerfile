@@ -17,6 +17,9 @@ RUN apt-get update \
         git \
         jq \
         libstdc++-13-dev \
+        libgcc-13-dev \
+        libc6-dev \
+        linux-libc-dev \
         ninja-build \
         nodejs \
         npm \

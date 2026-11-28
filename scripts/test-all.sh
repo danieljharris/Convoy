@@ -24,12 +24,16 @@ cmake -S . -B build-gcc "${CMAKE_GEN[@]}" \
 cmake --build build-gcc -j"${JOBS}"
 ctest --test-dir build-gcc --output-on-failure
 
-echo "== C++ / Clang (clang++-18) =="
-cmake -S . -B build-clang "${CMAKE_GEN[@]}" \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CXX_COMPILER=clang++-18
-cmake --build build-clang -j"${JOBS}"
-ctest --test-dir build-clang --output-on-failure
+if [[ "${TEST_ALL_SKIP_CLANG:-0}" == "1" ]]; then
+  echo "== C++ / Clang: skipped (TEST_ALL_SKIP_CLANG=1; see CI cpp-clang job) =="
+else
+  echo "== C++ / Clang (clang++-18) =="
+  cmake -S . -B build-clang "${CMAKE_GEN[@]}" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER=clang++-18
+  cmake --build build-clang -j"${JOBS}"
+  ctest --test-dir build-clang --output-on-failure
+fi
 
 echo "== Rust (rust/convoy) =="
 cd rust/convoy
