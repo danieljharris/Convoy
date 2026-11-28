@@ -1,0 +1,33 @@
+{
+  "fromVersion": 0,
+  "toVersion": 1,
+  "description": "Add description field and map legacy priority hints",
+  "ops": [
+    {
+      "op": "set_if_absent",
+      "path": "/description",
+      "value": ""
+    },
+    {
+      "op": "derive_enum",
+      "inputs": {
+        "legacyPriority": "/legacyPriority",
+        "contextHint": "/contextHint"
+      },
+      "output": "/priorityBand",
+      "mapping": [
+        {
+          "when": { "legacyPriority": "urgent", "contextHint": "customer" },
+          "value": "critical"
+        },
+        {
+          "when": { "legacyPriority": "urgent" },
+          "value": "high"
+        }
+      ],
+      "default": "normal"
+    },
+    { "op": "remove", "path": "/legacyPriority" },
+    { "op": "remove", "path": "/contextHint" }
+  ]
+}

@@ -1,5 +1,5 @@
-#include <json_migrate/json_migrate.hpp>
-#include <json_migrate/pointer.hpp>
+#include <json_migrate.hpp>
+
 
 #include <filesystem>
 #include <fstream>
@@ -12,6 +12,8 @@ namespace fs = std::filesystem;
 
 using json_migrate::Json;
 using json_migrate::MigrationEngine;
+using json_migrate::MigrateOptions;
+using json_migrate::merge_migration_steps;
 
 namespace {
 
@@ -25,31 +27,53 @@ Json read_json(const fs::path& path) {
 }
 
 void register_conformance_custom_ops(MigrationEngine& engine) {
-  engine.registerHandler("conformance_inc", [](Json& doc, const Json& op) -> json_migrate::MigrateResult<void> {
+  engine.registerHandler("conformance_inc", [](Json& doc, const Json& op) -> json_migrate::Result<void> {
     if (!op.contains("args") || !op.at("args").is_object()) {
-      return json_migrate::migrate_fail<void>("conformance_inc missing args", "custom");
+      return json_migrate::migrate_error<void>("conformance_inc missing args", "custom");
     }
     const std::string path = op.at("args").at("path").get<std::string>();
     auto current = json_migrate::pointer::get_value(doc, path);
     if (current.isError()) {
-      return json_migrate::migrate_fail<void>(current.error());
+      return json_migrate::migrate_error<void>(current.error().message);
     }
     if (!current.value().is_number_integer()) {
-      return json_migrate::migrate_fail<void>("conformance_inc: integer required", "custom", path);
+      return json_migrate::migrate_error<void>("conformance_inc: integer required", "custom", path);
     }
     const int next = current.value().get<int>() + 1;
     return json_migrate::pointer::set_at(doc, path, next);
   });
 }
 
-void check_case(const fs::path& path, MigrationEngine& engine) {
+void check_case(const fs::path& path, MigrationEngine& engine, const fs::path& repo_root) {
   const Json test = read_json(path);
-  const Json& migrations = test.at("migrations");
   const bool expect_error = test.value("expect_error", false);
   const bool validate_only = test.value("validate_only", false);
 
+  Json catalog;
+  try {
+    if (test.contains("migrationFiles")) {
+      std::vector<Json> steps;
+      for (const auto& rel : test.at("migrationFiles")) {
+        steps.push_back(read_json(repo_root / rel.get<std::string>()));
+      }
+      auto merged = merge_migration_steps(std::move(steps));
+      if (merged.isError()) {
+        std::cerr << merged.error().message << '\n';
+        ++failures;
+        return;
+      }
+      catalog = merged.value();
+    } else {
+      catalog = test.at("migrations");
+    }
+  } catch (const std::exception& ex) {
+    std::cerr << path << ": " << ex.what() << '\n';
+    ++failures;
+    return;
+  }
+
   if (validate_only) {
-    auto validated = engine.validate(migrations);
+    auto validated = engine.validate(catalog);
     if (expect_error && !validated.isError()) {
       std::cerr << "expected validation error: " << path << '\n';
       ++failures;
@@ -61,11 +85,21 @@ void check_case(const fs::path& path, MigrationEngine& engine) {
     return;
   }
 
+  if (!test.contains("input")) {
+    return;
+  }
+
   Json input = test.at("input");
-  const int from_v = test.at("fromVersion").get<int>();
-  const int to_v = test.at("toVersion").get<int>();
   const Json before = input;
-  auto outcome = engine.migrateAtomic(input, migrations, from_v, to_v);
+  MigrateOptions opts;
+  if (test.contains("toVersion")) {
+    opts.to_version = test.at("toVersion").get<int>();
+  }
+  if (test.contains("fromVersionOverride")) {
+    opts.from_version = test.at("fromVersionOverride").get<int>();
+  }
+
+  auto outcome = engine.migrateAtomic(input, catalog, opts);
   if (expect_error) {
     if (!outcome.isError()) {
       std::cerr << "expected error: " << path << '\n';
@@ -101,12 +135,13 @@ int main() {
   MigrationEngine engine;
   register_conformance_custom_ops(engine);
   const fs::path cases_dir = fs::path(JSON_MIGRATE_CONFORMANCE_DIR);
+  const fs::path repo_root = fs::path(JSON_MIGRATE_REPO_ROOT);
   int count = 0;
   for (const auto& entry : fs::directory_iterator(cases_dir)) {
     if (entry.path().extension() != ".json") {
       continue;
     }
-    check_case(entry.path(), engine);
+    check_case(entry.path(), engine, repo_root);
     ++count;
   }
   if (failures != 0) {

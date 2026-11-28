@@ -11,9 +11,15 @@ Validated by `schema/migration.schema.json` (JSON Schema draft 2020-12).
 | `description` | string | no | Human notes |
 | `ops` | array | yes | Ordered operations |
 
-## Chain
+## Chain / catalog
 
-A chain is a **JSON array** of migration objects:
+A **catalog** is any of:
+
+- a JSON **array** of migration objects;
+- a wrapper `{"steps": [ ... ]}` (one file can hold the whole chain);
+- a **single** migration object (one hop).
+
+Load several files and merge with `merge_migration_steps` (sorts by `fromVersion`, rejects duplicates). Runtimes normalize catalogs with `migrations_steps_array` before validate/migrate.
 
 ```json
 [
@@ -22,11 +28,11 @@ A chain is a **JSON array** of migration objects:
 ]
 ```
 
-No `chain_id` or wrapper object is required.
-
 ## Document version
 
-Stored at `/version` by default. **Do not** encode version bumps in `ops`; `MigrationEngine` sets the pointer after each step.
+Stored at **`/version`** by default (configure with `MigrationEngine::with_version_path` / Rust equivalent). **Missing** `/version` is treated as **`0`**. **Do not** encode version bumps in `ops`; `MigrationEngine` sets the pointer after each step.
+
+When `to_version` is omitted, the engine migrates through the highest `toVersion` in the catalog. Set `from_version` or `to_version` in `MigrateOptions` to override auto-detection.
 
 ## Operations
 

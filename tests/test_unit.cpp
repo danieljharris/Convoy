@@ -1,4 +1,4 @@
-#include <json_migrate/json_migrate.hpp>
+#include <json_migrate.hpp>
 
 #include <iostream>
 #include <result/result.hpp>
@@ -54,7 +54,8 @@ int main() {
   MigrationEngine engine;
   Json input{{"version", 0}, {"value", 1}};
   Json snapshot = input;
-  auto migrated_r = engine.migrateAtomic(input, migrations, 0, 1);
+  json_migrate::MigrateOptions up_to_one{.to_version = 1};
+  auto migrated_r = engine.migrateAtomic(input, migrations, up_to_one);
   if (migrated_r.isError()) {
     std::cerr << migrated_r.error().message << '\n';
     return 1;
@@ -66,7 +67,8 @@ int main() {
 
   Json bad = input;
   Json before = bad;
-  auto failed = engine.migrateAtomic(bad, migrations, 0, 2);
+  json_migrate::MigrateOptions up_to_two{.to_version = 2};
+  auto failed = engine.migrateAtomic(bad, migrations, up_to_two);
   expect(failed.isError(), "missing hop should error");
   expect(bad == before, "input untouched on failure");
 

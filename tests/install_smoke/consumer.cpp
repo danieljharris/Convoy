@@ -1,4 +1,4 @@
-#include <json_migrate/json_migrate.hpp>
+#include <json_migrate.hpp>
 
 #include <iostream>
 
@@ -14,7 +14,8 @@ int main() {
     }
   ])");
   json_migrate::MigrationEngine engine;
-  auto out = engine.migrateAtomic(input, migrations, 0, 1);
+  json_migrate::MigrateOptions opts{.to_version = 1};
+  auto out = engine.migrateAtomic(input, migrations, opts);
   if (out.isError()) {
     return 1;
   }

@@ -1,35 +1,9 @@
-use thiserror::Error;
+/// Migration failures use plain `String` messages for parity with C++ `Result` (`StatusIssue` text).
+/// Rust `std::result::Result` has no built-in Warn level; non-fatal cases such as `set_if_absent`
+/// skips return `Ok(())`, while validation warnings are returned separately as `Vec<String>`.
+pub type MigrateResult<T> = Result<T, String>;
 
-#[derive(Debug, Error, PartialEq)]
-pub enum MigrateError {
-    #[error("{message}")]
-    Message {
-        message: String,
-        op: Option<String>,
-        pointer: Option<String>,
-    },
+#[inline]
+pub fn migrate_err(message: impl Into<String>) -> String {
+    message.into()
 }
-
-impl MigrateError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self::Message {
-            message: message.into(),
-            op: None,
-            pointer: None,
-        }
-    }
-
-    pub fn with_op(mut self, op: impl Into<String>) -> Self {
-        let Self::Message { op: slot, .. } = &mut self;
-        *slot = Some(op.into());
-        self
-    }
-
-    pub fn with_pointer(mut self, pointer: impl Into<String>) -> Self {
-        let Self::Message { pointer: slot, .. } = &mut self;
-        *slot = Some(pointer.into());
-        self
-    }
-}
-
-pub type MigrateResult<T> = Result<T, MigrateError>;

@@ -4,6 +4,131 @@
 
 **Versioned JSON document migrations for C++20 and Rust** — one migration file format, RFC 6901 pointers, and matching runtimes on both sides.
 
+## Quick start
+
+Convoy is **not** in the official vcpkg registry yet. Use the **overlay ports** in this repo (`ports/json-migrate` and `ports/cpp-result`). On Linux, use **GCC 13+** (`g++-13`) for C++20.
+
+### C++ (vcpkg manifest + overlay)
+
+`vcpkg.json` (sits next to your `CMakeLists.txt`):
+
+```json
+{
+  "name": "my-service",
+  "version-string": "0.1.0",
+  "dependencies": ["json-migrate"],
+  "vcpkg-configuration": {
+    "overlay-ports": [
+      "/path/to/Convoy/ports"
+    ]
+  }
+}
+```
+
+Replace `/path/to/Convoy` with a clone of [github.com/danieljharris/Convoy](https://github.com/danieljharris/Convoy). Then install deps (from your project directory):
+
+```bash
+/path/to/vcpkg/vcpkg install
+```
+
+`CMakeLists.txt`:
+
+```cmake
+cmake_minimum_required(VERSION 3.20)
+project(my_service LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+find_package(json-migrate CONFIG REQUIRED)
+add_executable(my_service main.cpp)
+target_link_libraries(my_service PRIVATE json-migrate::json-migrate)
+```
+
+Configure with the vcpkg toolchain file and build.
+
+`migrations.json` (one step, v0→v1):
+
+```json
+[
+  {
+    "fromVersion": 0,
+    "toVersion": 1,
+    "ops": [{ "op": "set", "path": "/value", "value": 2 }]
+  }
+]
+```
+
+`main.cpp` — load the catalog, migrate to **latest** (no target version); use `TRY` for `Result` errors:
+
+```cpp
+#include <json_migrate.hpp>
+#include <result/result.hpp>
+
+#include <fstream>
+#include <iostream>
+#include <sstream>
+
+using json_migrate::Json;
+using json_migrate::MigrationEngine;
+using json_migrate::MigrateOptions;
+using result::Result;
+
+static Result<Json> read_file_json(const char* path) {
+  std::ifstream in(path);
+  if (!in) {
+    return result::Error("failed to open file");
+  }
+  std::stringstream buffer;
+  buffer << in.rdbuf();
+  return Json::parse(buffer.str());
+}
+
+int main() {
+  Json catalog = TRY(read_file_json("migrations.json"));
+  Json input = Json{{"version", 0}, {"value", 1}};
+  MigrationEngine engine;
+  Json output = TRY(engine.migrateAtomic(input, catalog, MigrateOptions{}));
+  std::cout << output.dump() << '\n';
+  return 0;
+}
+```
+
+### Rust (git dependency)
+
+The crate is **not** on crates.io yet. Point Cargo at the Git repo (crate path in the monorepo):
+
+`Cargo.toml`:
+
+```toml
+[package]
+name = "my-tool"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+json-migrate = { git = "https://github.com/danieljharris/Convoy", path = "rust/json-migrate" }
+serde_json = "1"
+```
+
+`migrations.json` — same as the C++ quick start.
+
+`src/main.rs`:
+
+```rust
+use json_migrate::{MigrateOptions, MigrationEngine};
+use serde_json::json;
+use std::fs;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let catalog: serde_json::Value = serde_json::from_str(&fs::read_to_string("migrations.json")?)?;
+    let input = json!({ "version": 0, "value": 1 });
+    let engine = MigrationEngine::new();
+    let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?;
+    println!("{}", serde_json::to_string(&output)?);
+    Ok(())
+}
+```
+
+Run with `cargo run` from the directory that contains `migrations.json`.
+
 ## Why Convoy
 
 Persisted JSON picks up schema drift: renamed fields, merged enums, defaults for new keys. Convoy keeps migrations as **data** (JSON arrays of steps) instead of ad‑hoc code paths, so C++ services and Rust tools can share the same chain, validate it up front, and apply it atomically.
@@ -31,47 +156,46 @@ Pointers use [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901) (`~0` / `
 
 **Array order matters.** Runners walk the array **top to bottom**; the **first** entry whose `when` matches wins. Put **narrower rules before broader ones**. C++ and Rust preserve file order and never reorder entries.
 
+## Inspired by / comparison
+
+Convoy’s canonical examples use a **versioned task document** (`id`, `title`, `description`, …) — the same shape Rust schema crates such as [version-migrate](https://github.com/ynishi/version-migrate) and [serde_versioned](https://github.com/taka-k0bayashi/serde_versioned) use in their docs. Step **v0→v1** adds `description` when absent (like version-migrate’s Task v1→v1.1); step **v1→v2** **moves** a `workspace` section into `settings`, similar to how [evolvejson](https://github.com/VitaliBabkin/evolvejson) relocates config keys. Convoy expresses those changes as JSON migration **ops**, not derived structs.
+
 ## Example migration
 
-The reference scenario is a **user profile / settings document** evolving **v1 → v2 → v3**. Canonical migration JSON: [`examples/migrations/profile-1-to-2.json`](examples/migrations/profile-1-to-2.json) and [`examples/migrations/profile-2-to-3.json`](examples/migrations/profile-2-to-3.json) (shared byte-for-byte with conformance).
+The unified scenario is a **task record** evolving **v0 → v2** (every built-in op appears across the chain). Canonical files: [`examples/migrations/task-0-to-1.json`](examples/migrations/task-0-to-1.json), [`examples/migrations/task-1-to-2.json`](examples/migrations/task-1-to-2.json), and [`examples/migrations/task-chain.json`](examples/migrations/task-chain.json) (`{"steps":[...]}` — shared with conformance).
 
-v1 → v2 (excerpt — all built-in ops plus an RFC 6901 rename of `extras/note~draft`):
+v0 → v1 (excerpt — `set_if_absent` description, `derive_enum` priority, `remove` legacy fields):
 
 ```json
 {
-  "fromVersion": 1,
-  "toVersion": 2,
-  "description": "Normalize profile theme, prefs, and RFC 6901 key renames",
+  "fromVersion": 0,
+  "toVersion": 1,
   "ops": [
+    { "op": "set_if_absent", "path": "/description", "value": "" },
     {
       "op": "derive_enum",
-      "inputs": {
-        "legacyTheme": "/profile/legacyTheme",
-        "accentHint": "/profile/accentHint"
-      },
-      "output": "/profile/themePreset",
+      "inputs": { "legacyPriority": "/legacyPriority", "contextHint": "/contextHint" },
+      "output": "/priorityBand",
       "mapping": [
-        {"when": {"legacyTheme": "standard", "accentHint": "warm"}, "value": "sunrise"},
-        {"when": {"legacyTheme": "standard"}, "value": "default"}
+        { "when": { "legacyPriority": "urgent", "contextHint": "customer" }, "value": "critical" },
+        { "when": { "legacyPriority": "urgent" }, "value": "high" }
       ],
-      "default": "classic"
+      "default": "normal"
     },
-    {"op": "remove", "path": "/profile/legacyTheme"},
-    {"op": "remove", "path": "/profile/accentHint"},
-    {"op": "set_if_absent", "path": "/prefs/locale", "value": "en-US"},
-    {"op": "copy", "from": "/profile/displayName", "to": "/profile/label"},
-    {"op": "rename", "from": "/extras/note~0draft", "to": "/extras/note-draft"},
-    {"op": "set", "path": "/profile/formatted", "value": true}
+    { "op": "remove", "path": "/legacyPriority" },
+    { "op": "remove", "path": "/contextHint" }
   ]
 }
 ```
 
-v2 → v3 uses `move` and a registered `custom` handler (`conformance_inc` in tests). See [`docs/examples.md`](docs/examples.md) for full input/output.
+v1 → v2 adds `copy`, `rename`, `set`, `move`, and a registered `custom` handler (`conformance_inc` in tests). See [`docs/examples.md`](docs/examples.md) for full input/output.
 
 ### C++
 
+Detect the document version from `/version` (missing → `0`). Omit the target to migrate through the latest step in the catalog.
+
 ```cpp
-#include <json_migrate/json_migrate.hpp>
+#include <json_migrate.hpp>
 #include <result/result.hpp>
 
 using json_migrate::Json;
@@ -79,54 +203,56 @@ using json_migrate::MigrationEngine;
 using result::Ok;
 using result::Result;
 
-Result<void> run(const Json& migrations) {
-  Json input{
-      {"version", 1},
-      {"profile",
-       {{"displayName", "Alex"},
-        {"legacyTheme", "standard"},
-        {"accentHint", "warm"},
-        {"visitCount", 4}}},
-      {"prefs", Json::object()},
-      {"extras", {{"note~draft", true}}}}};
+Result<void> run(const Json& catalog) {
+  Json input{{"version", 0},
+              {"id", "task-1"},
+              {"title", "Ship release"},
+              {"legacyPriority", "urgent"},
+              {"contextHint", "customer"},
+              {"openCount", 3},
+              {"workspace", Json::object()},
+              {"extras", {{"note~draft", true}}}};
 
   MigrationEngine engine;
-  engine.registerHandler("conformance_inc", /* see examples/cpp_profile_chain.cpp */);
+  engine.registerHandler("conformance_inc", example_inc);
 
-  Json output;
-  TRY_ASSIGN(output, engine.migrateAtomic(input, migrations, 1, 3));
+  const Json snapshot = input;
+  Json output = TRY(engine.migrateAtomic(input, catalog));
   (void)output;
+  if (input != snapshot) {
+    return result::Error("input was mutated");
+  }
   return Ok();
 }
 ```
 
-Full programs: [`examples/cpp_profile_chain.cpp`](examples/cpp_profile_chain.cpp) (loads the shared JSON files; [`examples/cpp_profile_chain_try_expr.cpp`](examples/cpp_profile_chain_try_expr.cpp) for GCC/Clang `TRY`).
+Full programs: [`examples/cpp_task_chain.cpp`](examples/cpp_task_chain.cpp) (multi-file chain; `--catalog` loads `task-chain.json`; [`examples/cpp_task_chain_try_expr.cpp`](examples/cpp_task_chain_try_expr.cpp) uses `TRY`).
 
 ### Rust
 
-```rust
-use json_migrate::MigrationEngine;
-use serde_json::json;
+Same semantics: version from the document, default target = latest step in the catalog.
 
-// include_str!("migrations/profile-1-to-2.json") + profile-2-to-3 — see examples/rust_profile_chain.rs
-let migrations = /* same JSON files as C++ */;
+```rust
+use json_migrate::{MigrationEngine, MigrateOptions};
+use serde_json::{json, Value};
+
+let catalog = load_migration_chain()?;
 let input = json!({
-    "version": 1,
-    "profile": {
-        "displayName": "Alex",
-        "legacyTheme": "standard",
-        "accentHint": "warm",
-        "visitCount": 4
-    },
-    "prefs": {},
+    "version": 0,
+    "id": "task-1",
+    "title": "Ship release",
+    "legacyPriority": "urgent",
+    "contextHint": "customer",
+    "openCount": 3,
+    "workspace": {},
     "extras": { "note~draft": true }
 });
 let engine = MigrationEngine::new();
-engine.register_handler("conformance_inc", /* see examples/rust_profile_chain.rs */);
-let output = engine.migrate_atomic(&input, &migrations, 1, 3)?;
+engine.register_handler("conformance_inc", conformance_inc);
+let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?;
 ```
 
-See [`examples/rust_profile_chain.rs`](examples/rust_profile_chain.rs). The `json-migrate` crate lives under [`rust/json-migrate/`](rust/json-migrate/).
+`load_migration_chain` and the handler mirror [`examples/rust_task_chain.rs`](examples/rust_task_chain.rs) (`include_str!` for each step file). The `json-migrate` crate lives under [`rust/json-migrate/`](rust/json-migrate/).
 
 **Shared format:** use the same migration JSON for C++ and Rust; [`conformance/cases/`](conformance/cases/) is the cross-language contract.
 
@@ -206,7 +332,7 @@ Details: [`docs/testing.md`](docs/testing.md). CI runs GCC, Clang, Rust, and vcp
 
 | Path | Purpose |
 |------|---------|
-| `include/json_migrate/` | C++ public headers |
+| `include/json_migrate.hpp` | Single public C++ header |
 | `rust/json-migrate/` | Rust crate |
 | `conformance/cases/` | Shared cross-language fixtures |
 | `examples/migrations/` | Example migration JSON |

@@ -1,43 +1,43 @@
 # Examples
 
-Shared migration JSON lives under `examples/migrations/` (`profile-1-to-2.json` and `profile-2-to-3.json`). C++ loads them from disk; Rust embeds the same files with `include_str!`.
+Task migrations live under `examples/migrations/`: `task-0-to-1.json`, `task-1-to-2.json`, and the combined catalog `task-chain.json` (`{"steps":[...]}`). C++ loads them from disk; Rust embeds the same bytes with `include_str!`.
 
 | Path | Description |
 |------|-------------|
-| `examples/migrations/profile-1-to-2.json` | v1→v2: all built-in ops + RFC 6901 rename |
-| `examples/migrations/profile-2-to-3.json` | v2→v3: `move` + `conformance_inc` custom handler |
-| `examples/cpp_profile_chain.cpp` | C++ chain 1→3 with `TRY_ASSIGN` |
-| `examples/cpp_profile_chain_try_expr.cpp` | Same flow using try-expression `TRY` (GCC/Clang only) |
-| `examples/rust_profile_chain.rs` | Rust equivalent |
+| `examples/migrations/task-0-to-1.json` | v0→v1: `set_if_absent`, `derive_enum`, `remove` |
+| `examples/migrations/task-1-to-2.json` | v1→v2: `copy`, `rename`, `set`, `move`, `custom` |
+| `examples/migrations/task-chain.json` | Both steps in one `{"steps":[...]}` catalog |
+| `examples/cpp_task_chain.cpp` | Multi-file chain 0→latest; pass `--catalog` for `task-chain.json` |
+| `examples/cpp_task_chain_try_expr.cpp` | Same flow with try-expression `TRY` (GCC/Clang) |
+| `examples/rust_task_chain.rs` | Rust equivalent (`--catalog` for bundled chain file) |
 
-Input document (v1):
+Input document (v0):
 
 ```json
 {
-  "version": 1,
-  "profile": {
-    "displayName": "Alex",
-    "legacyTheme": "standard",
-    "accentHint": "warm",
-    "visitCount": 4
-  },
-  "prefs": {},
+  "version": 0,
+  "id": "task-1",
+  "title": "Ship release",
+  "legacyPriority": "urgent",
+  "contextHint": "customer",
+  "openCount": 3,
+  "workspace": {},
   "extras": { "note~draft": true }
 }
 ```
 
-Output after `1 → 3`:
+Output after default migrate (0 → latest, version 2):
 
 ```json
 {
-  "version": 3,
-  "profile": {
-    "displayName": "Alex",
-    "visitCount": 5,
-    "themePreset": "sunrise",
-    "label": "Alex",
-    "formatted": true
-  },
+  "version": 2,
+  "id": "task-1",
+  "title": "Ship release",
+  "description": "",
+  "priorityBand": "critical",
+  "summary": "Ship release",
+  "archived": false,
+  "openCount": 4,
   "settings": { "locale": "en-US" },
   "extras": { "note-draft": true }
 }

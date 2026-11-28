@@ -7,7 +7,7 @@ Convoy separates **format** (JSON migration objects + schema), **runtime** (C++ 
 | Layer | Responsibility |
 |-------|----------------|
 | `schema/migration.schema.json` | Documents required migration shape and op variants |
-| `include/json_migrate/` | Header-only C++ engine, validators, RFC6901 pointer ops |
+| `include/json_migrate.hpp` | Single header-only C++ API |
 | `rust/json-migrate/` | Mirror semantics in Rust |
 | `conformance/cases/` | Executable contract between implementations |
 

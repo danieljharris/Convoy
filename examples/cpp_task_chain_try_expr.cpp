@@ -1,5 +1,5 @@
-#include <json_migrate/json_migrate.hpp>
-#include <json_migrate/pointer.hpp>
+#include <json_migrate.hpp>
+
 
 #include <filesystem>
 #include <fstream>
@@ -7,10 +7,16 @@
 #include <result/result.hpp>
 #include <sstream>
 
+#if defined(CONVOY_EXAMPLE_SPDLOG)
+#include <result/spdlog.hpp>
+#endif
+
 namespace fs = std::filesystem;
 
 using json_migrate::Json;
 using json_migrate::MigrationEngine;
+using json_migrate::MigrateOptions;
+using json_migrate::merge_migration_steps;
 using result::Ok;
 using result::Result;
 
@@ -24,25 +30,23 @@ static Result<Json> read_json(const fs::path& path) {
   return Json::parse(buffer.str());
 }
 
-static Result<Json> load_migration_chain(const fs::path& migrations_dir) {
-  Json step_1;
-  Json step_2;
-  TRY_ASSIGN(step_1, read_json(migrations_dir / "profile-1-to-2.json"));
-  TRY_ASSIGN(step_2, read_json(migrations_dir / "profile-2-to-3.json"));
-  return Ok(Json::array({std::move(step_1), std::move(step_2)}));
+static Result<Json> load_steps_from_dir(const fs::path& migrations_dir) {
+  Json step_0 = TRY(read_json(migrations_dir / "task-0-to-1.json"));
+  Json step_1 = TRY(read_json(migrations_dir / "task-1-to-2.json"));
+  return merge_migration_steps({std::move(step_0), std::move(step_1)});
 }
 
-json_migrate::MigrateResult<void> example_inc(Json& doc, const Json& op) {
+json_migrate::Result<void> example_inc(Json& doc, const Json& op) {
   if (!op.contains("args") || !op.at("args").is_object()) {
-    return json_migrate::migrate_fail<void>("example_inc missing args", "custom");
+    return json_migrate::migrate_error<void>("example_inc missing args", "custom");
   }
   const std::string path = op.at("args").at("path").get<std::string>();
   auto current = json_migrate::pointer::get_value(doc, path);
   if (current.isError()) {
-    return json_migrate::migrate_fail<void>(current.error());
+    return json_migrate::migrate_error<void>(current.error().message);
   }
   if (!current.value().is_number_integer()) {
-    return json_migrate::migrate_fail<void>("example_inc: integer required", "custom", path);
+    return json_migrate::migrate_error<void>("example_inc: integer required", "custom", path);
   }
   const int next = current.value().get<int>() + 1;
   return json_migrate::pointer::set_at(doc, path, next);
@@ -50,33 +54,33 @@ json_migrate::MigrateResult<void> example_inc(Json& doc, const Json& op) {
 
 Result<void> run_example() {
   const fs::path migrations_dir = fs::path(__FILE__).parent_path() / "migrations";
-  Json migrations;
-  TRY_ASSIGN(migrations, load_migration_chain(migrations_dir));
-
-  Json input{
-      {"version", 1},
-      {"profile",
-       Json{{"displayName", "Alex"},
-            {"legacyTheme", "standard"},
-            {"accentHint", "warm"},
-            {"visitCount", 4}}},
-      {"prefs", Json::object()},
-      {"extras", Json{{"note~draft", true}}}};
+  Json catalog = TRY(load_steps_from_dir(migrations_dir));
+  Json input{{"version", 0},
+             {"id", "task-1"},
+             {"title", "Ship release"},
+             {"legacyPriority", "urgent"},
+             {"contextHint", "customer"},
+             {"openCount", 3},
+             {"workspace", Json::object()},
+             {"extras", Json{{"note~draft", true}}}};
 
   const Json snapshot = input;
   MigrationEngine engine;
   engine.registerHandler("conformance_inc", example_inc);
 
-  Json output = TRY(engine.migrateAtomic(input, migrations, 1, 3));
-
+  Json output = TRY(engine.migrateAtomic(input, catalog, MigrateOptions{}));
   std::cout << output.dump(2) << '\n';
   if (input != snapshot) {
     return result::Error("input was mutated");
   }
+  (void)output;
   return Ok();
 }
 
 int main() {
+#if defined(CONVOY_EXAMPLE_SPDLOG)
+  result::install_spdlog_status_sink();
+#endif
   Result<void> outcome = run_example();
   if (outcome.isError()) {
     std::cerr << outcome.error().message << '\n';

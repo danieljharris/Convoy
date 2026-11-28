@@ -1,0 +1,35 @@
+{
+  "name": "task_v0_to_latest_multifile",
+  "input": {
+    "version": 0,
+    "id": "task-1",
+    "title": "Ship release",
+    "legacyPriority": "urgent",
+    "contextHint": "customer",
+    "openCount": 3,
+    "workspace": {},
+    "extras": {
+      "note~draft": true
+    }
+  },
+  "migrationFiles": [
+    "examples/migrations/task-0-to-1.json",
+    "examples/migrations/task-1-to-2.json"
+  ],
+  "expected": {
+    "version": 2,
+    "id": "task-1",
+    "title": "Ship release",
+    "description": "",
+    "priorityBand": "critical",
+    "summary": "Ship release",
+    "archived": false,
+    "openCount": 4,
+    "settings": {
+      "locale": "en-US"
+    },
+    "extras": {
+      "note-draft": true
+    }
+  }
+}

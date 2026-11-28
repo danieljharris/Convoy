@@ -1,36 +1,14 @@
 # Rust API
 
-Crate: `json-migrate` (`rust/json-migrate`).
-
-## `MigrationEngine`
-
 ```rust
-use json_migrate::MigrationEngine;
+use json_migrate::{MigrateOptions, MigrationEngine};
 
 let engine = MigrationEngine::new();
-engine.register_handler("my_handler", my_fn);
-engine.validate(&migrations)?;
-let output = engine.migrate_atomic(&input, &migrations, 0, 1)?;
+engine.register_handler("my_handler", my_handler);
+let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?;
 ```
 
-`MigrationEngine::with_version_path("/meta/schemaVersion")` overrides the default `/version` pointer.
+`MigrationEngine::with_version_path("/meta/schemaVersion")` overrides the default `/version` pointer. `MigrateOptions::default()` auto-detects the document version and targets the latest catalog step; set `from_version` or `to_version` to override.
 
-## Types
-
-- `MigrationDefinition` — engine configuration (version path)
-- `MigrationRegistry` — helper around the handler map
-- `MigrateResult<T>` / `MigrateError` — migration-time errors
-
-## Modules
-
-| Module | Role |
-|--------|------|
-| `engine` | Orchestration, version bump |
-| `validate` | Chain + op validation |
-| `apply` | Op dispatch |
-| `chain` | Planning |
-| `custom` | Handler registry |
-| `derive_enum` | Decision table op |
-| `pointer` | RFC6901 |
-
-Public re-exports are listed in `lib.rs`.
+- `MigrateResult<T>` — alias for `Result<T, String>` (message-only errors, aligned with C++ `StatusIssue` text).
+- Validation warnings are returned separately via `validate_migrations_with_warnings` as `Vec<String>`; `set_if_absent` no-ops stay `Ok(())` because Rust has no built-in tri-state `Result`.

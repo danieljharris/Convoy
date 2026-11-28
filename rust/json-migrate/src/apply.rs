@@ -1,6 +1,6 @@
 use crate::custom::custom_ops;
 use crate::derive_enum::apply_derive_enum;
-use crate::error::{MigrateError, MigrateResult};
+use crate::error::{migrate_err, MigrateResult};
 use crate::pointer;
 use serde_json::Value;
 
@@ -8,36 +8,36 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> MigrateResult<()> {
     let kind = op
         .get("op")
         .and_then(Value::as_str)
-        .ok_or_else(|| MigrateError::new("op object must contain 'op'"))?;
+        .ok_or_else(|| migrate_err("op object must contain 'op'"))?;
 
     match kind {
         "set" => {
             let path = op
                 .get("path")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("set missing path"))?;
+                .ok_or_else(|| migrate_err("set missing path"))?;
             let value = op
                 .get("value")
                 .cloned()
-                .ok_or_else(|| MigrateError::new("set missing value"))?;
+                .ok_or_else(|| migrate_err("set missing value"))?;
             pointer::set_at(doc, path, value)
         }
         "remove" => {
             let path = op
                 .get("path")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("remove missing path"))?;
+                .ok_or_else(|| migrate_err("remove missing path"))?;
             pointer::remove_at(doc, path)
         }
         "copy" | "move" => {
             let from = op
                 .get("from")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("copy/move missing from"))?;
+                .ok_or_else(|| migrate_err("copy/move missing from"))?;
             let to = op
                 .get("to")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("copy/move missing to"))?;
+                .ok_or_else(|| migrate_err("copy/move missing to"))?;
             let copied = pointer::get_value(doc, from)?.clone();
             pointer::set_at(doc, to, copied)?;
             if kind == "move" {
@@ -49,11 +49,11 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> MigrateResult<()> {
             let from = op
                 .get("from")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("rename missing from"))?;
+                .ok_or_else(|| migrate_err("rename missing from"))?;
             let to = op
                 .get("to")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("rename missing to"))?;
+                .ok_or_else(|| migrate_err("rename missing to"))?;
             let value = pointer::get_value(doc, from)?.clone();
             pointer::set_at(doc, to, value)?;
             pointer::remove_at(doc, from)
@@ -62,14 +62,14 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> MigrateResult<()> {
             let path = op
                 .get("path")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("set_if_absent missing path"))?;
+                .ok_or_else(|| migrate_err("set_if_absent missing path"))?;
             if pointer::get_value(doc, path).is_ok() {
                 return Ok(());
             }
             let value = op
                 .get("value")
                 .cloned()
-                .ok_or_else(|| MigrateError::new("set_if_absent missing value"))?;
+                .ok_or_else(|| migrate_err("set_if_absent missing value"))?;
             pointer::set_at(doc, path, value)
         }
         "derive_enum" => apply_derive_enum(doc, op),
@@ -77,12 +77,12 @@ pub fn apply_op(doc: &mut Value, op: &Value) -> MigrateResult<()> {
             let handler = op
                 .get("handler")
                 .and_then(Value::as_str)
-                .ok_or_else(|| MigrateError::new("custom missing handler"))?;
+                .ok_or_else(|| migrate_err("custom missing handler"))?;
             custom_ops().read().unwrap().get(handler).ok_or_else(|| {
-                MigrateError::new(format!("unknown custom op handler: {handler}")).with_op(kind)
+                migrate_err(format!("unknown custom op handler: {handler} (op={kind})"))
             })?(doc, op)
         }
-        _ => Err(MigrateError::new(format!("unknown op: {kind}")).with_op(kind)),
+        _ => Err(migrate_err(format!("unknown op: {kind} (op={kind})"))),
     }
 }
 
@@ -90,7 +90,7 @@ pub fn apply_migration_ops(doc: &mut Value, migration: &Value) -> MigrateResult<
     let ops = migration
         .get("ops")
         .and_then(Value::as_array)
-        .ok_or_else(|| MigrateError::new("migration.ops must be array"))?;
+        .ok_or_else(|| migrate_err("migration.ops must be array"))?;
     for op in ops {
         apply_op(doc, op)?;
     }

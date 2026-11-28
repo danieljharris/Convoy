@@ -6,7 +6,8 @@ add_executable(test_conformance test_conformance.cpp)
 target_link_libraries(test_conformance PRIVATE json-migrate::json-migrate)
 target_compile_options(test_conformance PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(test_conformance PRIVATE
-  JSON_MIGRATE_CONFORMANCE_DIR="${CMAKE_SOURCE_DIR}/conformance/cases")
+  JSON_MIGRATE_CONFORMANCE_DIR="${CMAKE_SOURCE_DIR}/conformance/cases"
+  JSON_MIGRATE_REPO_ROOT="${CMAKE_SOURCE_DIR}")
 
 add_test(NAME test_unit COMMAND test_unit)
 add_test(NAME test_conformance COMMAND test_conformance)
