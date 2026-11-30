@@ -194,7 +194,7 @@ pub fn atomic_write_json(path: &Path, value: &Value) -> io::Result<()> {
     let tmp_path = dir.join(format!(".convoy-{file_name}.tmp"));
 
     let bytes = serde_json::to_vec_pretty(value)
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("serialize config JSON: {e}")))?;
+        .map_err(|e| io::Error::other(format!("serialize config JSON: {e}")))?;
 
     {
         let mut file = File::create(&tmp_path)?;

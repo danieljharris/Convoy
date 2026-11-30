@@ -29,7 +29,7 @@ Requires GCC 13+ (or Clang 18+) so `build.rs` can compile `convoy.hpp` and vendo
 
 Cross-target compile/link (no test execution on the host): see [rust-cross-compile.md](rust-cross-compile.md).
 
-- Integration: `tests/conformance.rs` (same `conformance/cases/` as C++)
+- Integration: `tests/conformance.rs`, `tests/config_loader.rs` (same `conformance/cases/` as C++ where applicable)
 - `tests/schema_validation.rs` shells out to `scripts/validate-migrations-schema.sh`
 
 ## Conformance fixtures
