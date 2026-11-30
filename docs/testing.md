@@ -27,6 +27,8 @@ CXX=g++-13 cargo clippy --all-targets -- -D warnings
 
 Requires GCC 13+ (or Clang 18+) so `build.rs` can compile `convoy.hpp` and vendored `cpp-result` (C++23).
 
+Cross-target compile/link (no test execution on the host): see [rust-cross-compile.md](rust-cross-compile.md).
+
 - Integration: `tests/conformance.rs` (same `conformance/cases/` as C++)
 - `tests/schema_validation.rs` shells out to `scripts/validate-migrations-schema.sh`
 

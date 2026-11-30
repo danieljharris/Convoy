@@ -4,7 +4,7 @@ Thin Rust bindings over the header-only C++ engine in [`include/convoy.hpp`](../
 
 ## Requirements
 
-- **C++20 compiler** (GCC 13+, Clang 18+, or equivalent) on `PATH` as `c++` / `g++` / `clang++`
+- **C++23 compiler** (GCC 13+, Clang 18+, or equivalent) for the Cargo **target** (`CXX` or `CXX_<target>`; see [../../docs/rust-cross-compile.md](../../docs/rust-cross-compile.md))
 - Git dependency must use the monorepo path: `path = "rust/convoy"` so `../../include` and `third_party/` resolve
 
 ## Why `cc` instead of `cxx`

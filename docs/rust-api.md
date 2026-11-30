@@ -2,7 +2,7 @@
 
 The `convoy` crate is a **thin FFI wrapper** around `include/convoy.hpp` (not a second implementation). `build.rs` compiles `rust/convoy/cpp/convoy_ffi.cpp` and exchanges JSON as UTF-8 strings.
 
-**Requirements:** GCC 13+ or Clang 18+ on `PATH` (set `CXX` if needed). The monorepo git dependency must use `path = "rust/convoy"`.
+**Requirements:** GCC 13+ or Clang 18+ for the Cargo **target** (set `CXX` or `CXX_<target>`; see [rust-cross-compile.md](rust-cross-compile.md)). The monorepo git dependency must use `path = "rust/convoy"`.
 
 ```rust
 use convoy::{MigrateOptions, MigrationEngine, MigrateResult};
