@@ -1,0 +1,13 @@
+{
+  "name": "schema_version_path",
+  "version_path": "/schemaVersion",
+  "input": { "version": 42, "schemaVersion": 0, "n": 1 },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [{ "op": "set", "path": "/n", "value": 2 }]
+    }
+  ],
+  "expected": { "version": 42, "schemaVersion": 1, "n": 2 }
+}

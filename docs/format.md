@@ -27,9 +27,16 @@ Load several files and merge with `merge_migration_steps` (sorts by `fromVersion
 ]
 ```
 
-## Document version
+## Document schema version (configurable pointer)
 
-Stored at **`/version`** by default (configure with `MigrationEngine::with_version_path` / Rust equivalent). **Missing** `/version` is treated as **`0`** for integer chains or **`0.0.0`** for semver chains. **Do not** encode version bumps in `ops`; `MigrationEngine` sets the pointer after each step.
+Migration chain selection and post-step bumps use a **schema version** field in the document, not necessarily `/version`. The application may use `/version` for its own package or release version.
+
+| API | Default pointer | Configure |
+|-----|-----------------|-----------|
+| C++ `MigrationEngine` | `/version` (`pointer::kDefaultSchemaVersionPointer`) | `MigrationEngine("/schemaVersion")` or read `version_path()` |
+| Rust `MigrationEngine` | `/version` | `MigrationEngine::with_version_path("/schemaVersion")` |
+
+**Missing** the configured pointer is treated as **`0`** for integer chains or **`0.0.0`** for semver chains. **Do not** encode schema version bumps in `ops`; the engine sets the configured pointer after each step.
 
 When `to_version` is omitted, the engine migrates through the highest `toVersion` in the catalog (numeric max or semver precedence). Set `from_version` / `to_version` (integers) or `from_version_string` / `to_version_string` (Rust) / `from_version_string` / `to_version_string` in C++ `MigrateOptions` to override auto-detection.
 
@@ -77,6 +84,11 @@ Example semver catalog (see also `examples/migrations/semver-chain.json`):
 | `custom` | `handler`, `args?` | Host-registered handler |
 
 Pointers follow [RFC 6901](https://datatracker.ietf.org/doc/html/rfc6901) (`~0`, `~1` escapes).
+
+- Only the empty pointer `""` addresses the **document root** (the only pointer that may replace the whole document via `set`). `"#"` is URI fragment syntax and is **invalid** as a plain JSON Pointer string here.
+- Non-empty pointers (including `/` for an empty object-key segment, or `/a/..` for a literal `..` key) never resolve to the root.
+- A lone `/` after the leading slash is an **empty object key** segment (`/a//b` preserves the empty middle segment).
+- Pointers must be empty or start with `/`; invalid or incomplete `~` escapes are **errors** (never silently treated as root).
 
 ## `derive_enum`
 

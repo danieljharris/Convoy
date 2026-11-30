@@ -9,7 +9,12 @@ target_compile_definitions(test_conformance PRIVATE
   CONVOY_CONFORMANCE_DIR="${CMAKE_SOURCE_DIR}/conformance/cases"
   CONVOY_REPO_ROOT="${CMAKE_SOURCE_DIR}")
 
+add_executable(test_pointer test_pointer.cpp)
+target_link_libraries(test_pointer PRIVATE convoy::convoy)
+target_compile_options(test_pointer PRIVATE -Wall -Wextra -Wpedantic)
+
 add_test(NAME test_unit COMMAND test_unit)
+add_test(NAME test_pointer COMMAND test_pointer)
 add_test(NAME test_conformance COMMAND test_conformance)
 
 add_test(NAME install_smoke COMMAND bash ${CMAKE_SOURCE_DIR}/tests/install_smoke/run.sh)

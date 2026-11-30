@@ -144,7 +144,7 @@ Run with `cargo run` from the directory that contains `migrations.json`.
 
 Persisted JSON picks up schema drift: renamed fields, merged enums, defaults for new keys. Convoy keeps migrations as **data** (JSON arrays of steps) instead of ad‑hoc code paths, so C++ services and Rust tools can share the same chain, validate it up front, and apply it atomically.
 
-Each step is a camelCase migration object (`fromVersion`, `toVersion`, `ops`). Document schema version lives at **`/version`** by default; `MigrationEngine` bumps it after each step — do not add manual `set` ops for version.
+Each step is a camelCase migration object (`fromVersion`, `toVersion`, `ops`). The **schema** version pointer defaults to **`/version`** (`MigrationEngine{"/schemaVersion"}` or Rust `with_version_path` when `/version` is your app release). `migrateAtomic` / `migrate_atomic` apply ops in memory without mutating the caller's input on failure.
 
 ## Features
 

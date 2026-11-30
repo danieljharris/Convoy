@@ -44,10 +44,15 @@ void register_conformance_custom_ops(MigrationEngine& engine) {
   });
 }
 
-void check_case(const fs::path& path, MigrationEngine& engine, const fs::path& repo_root) {
+void check_case(const fs::path& path, const fs::path& repo_root) {
   const Json test = read_json(path);
   const bool expect_error = test.value("expect_error", false);
   const bool validate_only = test.value("validate_only", false);
+
+  MigrationEngine engine = test.contains("version_path")
+                               ? MigrationEngine(test.at("version_path").get<std::string>())
+                               : MigrationEngine{};
+  register_conformance_custom_ops(engine);
 
   Json catalog;
   try {
@@ -138,8 +143,6 @@ void check_case(const fs::path& path, MigrationEngine& engine, const fs::path& r
 }  // namespace
 
 int main() {
-  MigrationEngine engine;
-  register_conformance_custom_ops(engine);
   const fs::path cases_dir = fs::path(CONVOY_CONFORMANCE_DIR);
   const fs::path repo_root = fs::path(CONVOY_REPO_ROOT);
   int count = 0;
@@ -147,7 +150,7 @@ int main() {
     if (entry.path().extension() != ".json") {
       continue;
     }
-    check_case(entry.path(), engine, repo_root);
+    check_case(entry.path(), repo_root);
     ++count;
   }
   if (failures != 0) {

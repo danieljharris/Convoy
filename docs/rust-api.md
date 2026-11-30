@@ -18,7 +18,8 @@ engine.register_handler(
 let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?;
 ```
 
-- `MigrationEngine::with_version_path("/meta/schemaVersion")` — forwarded to C++.
+- `MigrationEngine::with_version_path("/meta/schemaVersion")` — **schema** version pointer forwarded to C++; default `"/version"`. Use when `/version` is reserved for app/package version.
+- Prefer `migrate_atomic` so the input `serde_json::Value` is unchanged if a step fails (in-memory only; not atomic persistence).
 - `MigrateOptions` — optional `from_version` / `to_version` (integers) or `from_version_string` / `to_version_string` (semver); default detects document version and latest catalog step.
 - `MigrateResult<T>` — `Result<T, String>` for errors.
 - `migrate_atomic_with_warnings` / `validate_with_warnings` — return `MigrateOutcome<T>` with `warnings: Vec<String>` from C++ `Result` warn paths.

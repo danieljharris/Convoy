@@ -33,45 +33,59 @@ inline Result<T> migrate_error(std::string message, std::string op = {}, std::st
 
 namespace pointer {
 
-inline std::string unescape_token(std::string_view token) {
+/// Default JSON Pointer for the document **schema/catalog** version field (`MigrationEngine`).
+inline constexpr const char* kDefaultSchemaVersionPointer = "/version";
+
+inline Result<std::string> unescape_token(std::string_view token) {
   std::string out;
   out.reserve(token.size());
   for (std::size_t i = 0; i < token.size(); ++i) {
-    if (token[i] == '~' && i + 1 < token.size()) {
-      if (token[i + 1] == '0') {
-        out.push_back('~');
-        ++i;
-      } else if (token[i + 1] == '1') {
-        out.push_back('/');
-        ++i;
-      } else {
-        out.push_back(token[i]);
-      }
-    } else {
+    if (token[i] != '~') {
       out.push_back(token[i]);
+      continue;
+    }
+    if (i + 1 >= token.size()) {
+      return Error("invalid JSON Pointer: incomplete escape");
+    }
+    if (token[i + 1] == '0') {
+      out.push_back('~');
+      ++i;
+    } else if (token[i + 1] == '1') {
+      out.push_back('/');
+      ++i;
+    } else {
+      return Error("invalid JSON Pointer escape: ~" + std::string(1, token[i + 1]));
     }
   }
-  return out;
+  return Ok(std::move(out));
 }
 
-inline std::vector<std::string> tokens(std::string_view pointer) {
+/// Tokenize an RFC 6901 pointer. Only `""` means the document root (no tokens).
+inline Result<std::vector<std::string>> parse_tokens(std::string_view pointer) {
   std::vector<std::string> out;
-  if (pointer.empty() || pointer == "#") {
-    return out;
+  if (pointer.empty()) {
+    return Ok(std::move(out));
   }
   if (!pointer.starts_with('/')) {
-    return {};
+    return Error("JSON Pointer must be empty or start with '/'");
   }
   std::size_t start = 1;
   for (std::size_t i = 1; i <= pointer.size(); ++i) {
     if (i == pointer.size() || pointer[i] == '/') {
-      if (i > start) {
-        out.push_back(unescape_token(pointer.substr(start, i - start)));
+      auto raw = pointer.substr(start, i - start);
+      auto unescaped = unescape_token(raw);
+      if (unescaped.isError()) {
+        return Error(unescaped.error().message);
       }
+      out.push_back(std::move(unescaped.value()));
       start = i + 1;
     }
   }
-  return out;
+  return Ok(std::move(out));
+}
+
+[[nodiscard]] inline bool is_document_root_pointer(std::string_view pointer) {
+  return pointer.empty();
 }
 
 inline Result<std::size_t> parse_index(std::string_view token) {
@@ -91,8 +105,12 @@ inline Result<T> forward_error(const Result<std::size_t>& err) {
 }
 
 inline Result<const Json*> resolve_ptr(const Json& doc, std::string_view pointer) {
+  auto toks_r = parse_tokens(pointer);
+  if (toks_r.isError()) {
+    return migrate_error<const Json*>(toks_r.error().message, {}, std::string(pointer));
+  }
   const Json* cur = &doc;
-  for (const auto& raw : tokens(pointer)) {
+  for (const auto& raw : toks_r.value()) {
     if (cur->is_array()) {
       auto idx = parse_index(raw);
       if (idx.isError()) {
@@ -116,8 +134,12 @@ inline Result<const Json*> resolve_ptr(const Json& doc, std::string_view pointer
 }
 
 inline Result<Json*> resolve_mut(Json& doc, std::string_view pointer) {
+  auto toks_r = parse_tokens(pointer);
+  if (toks_r.isError()) {
+    return migrate_error<Json*>(toks_r.error().message, {}, std::string(pointer));
+  }
   Json* cur = &doc;
-  for (const auto& raw : tokens(pointer)) {
+  for (const auto& raw : toks_r.value()) {
     if (cur->is_array()) {
       auto idx = parse_index(raw);
       if (idx.isError()) {
@@ -148,7 +170,11 @@ inline Result<Json> get_value(const Json& doc, std::string_view pointer) {
 }
 
 inline Result<Json*> resolve_parent(Json& doc, std::string_view pointer, std::string& leaf) {
-  const auto toks = tokens(pointer);
+  auto toks_r = parse_tokens(pointer);
+  if (toks_r.isError()) {
+    return migrate_error<Json*>(toks_r.error().message, {}, std::string(pointer));
+  }
+  const auto& toks = toks_r.value();
   if (toks.empty()) {
     return migrate_error<Json*>("pointer must name a value", {}, std::string(pointer));
   }
@@ -161,6 +187,10 @@ inline Result<Json*> resolve_parent(Json& doc, std::string_view pointer, std::st
         return forward_error<Json*>(idx);
       }
       cur = &(*cur)[idx.value()];
+    } else if (!cur->is_object()) {
+      return migrate_error<Json*>("cannot traverse scalar", {}, std::string(pointer));
+    } else if (!cur->contains(toks[i])) {
+      return migrate_error<Json*>("key not found: " + toks[i], {}, std::string(pointer));
     } else {
       cur = &(*cur)[toks[i]];
     }
@@ -169,9 +199,13 @@ inline Result<Json*> resolve_parent(Json& doc, std::string_view pointer, std::st
 }
 
 inline Result<void> set_at(Json& doc, std::string_view pointer, Json value) {
-  if (tokens(pointer).empty()) {
+  if (is_document_root_pointer(pointer)) {
     doc = std::move(value);
     return {};
+  }
+  auto toks_r = parse_tokens(pointer);
+  if (toks_r.isError()) {
+    return migrate_error<void>(toks_r.error().message, "set", std::string(pointer));
   }
   std::string leaf;
   auto parent = resolve_parent(doc, pointer, leaf);
@@ -198,7 +232,14 @@ inline Result<void> set_at(Json& doc, std::string_view pointer, Json value) {
 }
 
 inline Result<void> remove_at(Json& doc, std::string_view pointer) {
-  const auto toks = tokens(pointer);
+  if (is_document_root_pointer(pointer)) {
+    return migrate_error<void>("cannot remove root", "remove", std::string(pointer));
+  }
+  auto toks_r = parse_tokens(pointer);
+  if (toks_r.isError()) {
+    return migrate_error<void>(toks_r.error().message, "remove", std::string(pointer));
+  }
+  const auto& toks = toks_r.value();
   if (toks.empty()) {
     return migrate_error<void>("cannot remove root", "remove", std::string(pointer));
   }
@@ -999,6 +1040,24 @@ inline Result<void> validate_migration_shape(const Json& migration) {
   return Ok();
 }
 
+inline Result<void> validate_pointer_syntax(const Json& op, const char* key) {
+  if (!op.contains(key)) {
+    return Ok();
+  }
+  if (!op.at(key).is_string()) {
+    return Error(std::string("op.") + key + " must be string");
+  }
+  const std::string ptr = op.at(key).get<std::string>();
+  if (pointer::is_document_root_pointer(ptr)) {
+    return Ok();
+  }
+  auto tokens = pointer::parse_tokens(ptr);
+  if (tokens.isError()) {
+    return Error(tokens.error().message);
+  }
+  return Ok();
+}
+
 inline Result<void> validate_op_shape(const Json& op) {
   if (!op.is_object() || !op.contains("op")) {
     return Error("op must be an object with op");
@@ -1009,6 +1068,13 @@ inline Result<void> validate_op_shape(const Json& op) {
   }
   if (kind == "custom" && !op.contains("handler")) {
     return Error("custom op missing handler");
+  }
+  static const char* pointer_keys[] = {"path", "from", "to"};
+  for (const char* key : pointer_keys) {
+    auto ptr_v = validate_pointer_syntax(op, key);
+    if (ptr_v.isError()) {
+      return Error(ptr_v.error().message);
+    }
   }
   return Ok();
 }
@@ -1185,7 +1251,8 @@ inline Result<std::optional<Version>> resolve_version_option(
 
 class MigrationEngine {
  public:
-  explicit MigrationEngine(std::string version_path = "/version") : version_path_(std::move(version_path)) {}
+  explicit MigrationEngine(std::string schema_version_path = pointer::kDefaultSchemaVersionPointer)
+      : version_path_(std::move(schema_version_path)) {}
 
   [[nodiscard]] const std::string& version_path() const { return version_path_; }
 

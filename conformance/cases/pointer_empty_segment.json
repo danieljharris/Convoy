@@ -1,0 +1,12 @@
+{
+  "name": "pointer_empty_segment",
+  "input": { "version": 0, "": 1 },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [{ "op": "set", "path": "/", "value": 2 }]
+    }
+  ],
+  "expected": { "version": 1, "": 2 }
+}

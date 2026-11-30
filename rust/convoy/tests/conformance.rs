@@ -45,9 +45,15 @@ fn load_catalog(test: &Value, repo_root: &std::path::Path) -> Value {
     }
 }
 
-fn run_case(path: &std::path::Path, engine: &MigrationEngine, repo_root: &std::path::Path) {
+fn run_case(path: &std::path::Path, repo_root: &std::path::Path) {
     let text = fs::read_to_string(path).unwrap();
     let test: Value = serde_json::from_str(&text).unwrap();
+    let engine = test
+        .get("version_path")
+        .and_then(Value::as_str)
+        .map(MigrationEngine::with_version_path)
+        .unwrap_or_default();
+    register_conformance_custom_ops(&engine);
     let expect_error = test
         .get("expect_error")
         .and_then(Value::as_bool)
@@ -115,16 +121,14 @@ fn run_case(path: &std::path::Path, engine: &MigrationEngine, repo_root: &std::p
 
 #[test]
 fn conformance_cases() {
-    let engine = MigrationEngine::new();
-    register_conformance_custom_ops(&engine);
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = repo_root.join("conformance/cases");
     let mut count = 0;
     for entry in WalkDir::new(root).into_iter().filter_map(Result::ok) {
         if entry.file_type().is_file() && entry.path().extension().is_some_and(|e| e == "json") {
-            run_case(entry.path(), &engine, &repo_root);
+            run_case(entry.path(), &repo_root);
             count += 1;
         }
     }
-    assert_eq!(count, 23, "expected 23 conformance cases");
+    assert_eq!(count, 26, "expected 26 conformance cases");
 }

@@ -1,0 +1,13 @@
+{
+  "name": "pointer_invalid_escape",
+  "expect_error": true,
+  "input": { "version": 0, "x": 1 },
+  "migrations": [
+    {
+      "fromVersion": 0,
+      "toVersion": 1,
+      "ops": [{ "op": "set", "path": "/a~2", "value": 9 }]
+    }
+  ],
+  "expected": { "version": 0, "x": 1 }
+}

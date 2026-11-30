@@ -19,9 +19,11 @@ Conformance fixtures `validate_*.json` exercise these with `"validate_only": tru
 - `derive_enum`: duplicate identical `when` objects are **errors**
 - `derive_enum`: strict-subset shadowing between earlier and later `when` objects emits **warnings** (`validate_migrations_with_warnings`)
 
-## Atomic failure
+## Atomic failure (in-memory)
 
-If any op fails after validation, the working document is discarded and atomic callers see the original input unchanged.
+`migrateAtomic` / `migrate_atomic` copy the input, apply ops to a working document, and return an error without a partial result. The caller's input is unchanged. This does **not** imply atomic file I/O or database commits — persistence remains the consumer's responsibility.
+
+`migrate` with an rvalue argument may leave the caller's moved-from value unusable on failure; prefer `migrateAtomic` for the rollback guarantee.
 
 ## Schema validation
 
