@@ -1,10 +1,15 @@
 //! Rust bindings for [Convoy](https://github.com/danieljharris/Convoy): the migration engine runs in C++
 //! (`convoy.hpp`). JSON crosses the FFI boundary as UTF-8 strings (`serde_json::Value` on this side).
 
+mod config_loader;
 mod envelope;
 mod ffi;
 mod handlers;
 
+pub use config_loader::{
+    atomic_write_json, ConfigLoader, LoadOptions, MigrationCatalog, PersistOnSuccess,
+    ValidateConfig, DEFAULT_SCHEMA_VERSION_POINTER,
+};
 pub use envelope::{parse_envelope, Envelope};
 pub use handlers::CustomOpFn;
 
@@ -85,6 +90,22 @@ impl MigrationEngine {
     ) -> MigrateResult<serde_json::Value> {
         self.migrate_atomic_with_warnings(input, catalog, options)
             .map(|o| o.value)
+    }
+
+    /// Ensures document schema version is not newer than the catalog latest (C++ engine).
+    pub fn schema_version_status(
+        &self,
+        catalog: &serde_json::Value,
+        document: &serde_json::Value,
+    ) -> MigrateResult<serde_json::Value> {
+        let catalog_s = serde_json::to_string(catalog).map_err(|e| e.to_string())?;
+        let doc_s = serde_json::to_string(document).map_err(|e| e.to_string())?;
+        let c_catalog = CString::new(catalog_s).expect("catalog JSON contains NUL");
+        let c_doc = CString::new(doc_s).expect("document JSON contains NUL");
+        let out = unsafe {
+            ffi::convoy_schema_version_status_json(self.raw, c_catalog.as_ptr(), c_doc.as_ptr())
+        };
+        outcome_from_c_str(out).map(|o| o.value)
     }
 
     pub fn migrate_atomic_with_warnings(

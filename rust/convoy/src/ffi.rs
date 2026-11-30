@@ -45,6 +45,11 @@ extern "C" {
     ) -> *mut c_char;
     pub fn convoy_merge_migration_steps_json(steps_json: *const c_char) -> *mut c_char;
     pub fn convoy_migrations_steps_array_json(catalog_json: *const c_char) -> *mut c_char;
+    pub fn convoy_schema_version_status_json(
+        engine: *mut ConvoyEngine,
+        catalog_json: *const c_char,
+        document_json: *const c_char,
+    ) -> *mut c_char;
     pub fn convoy_free_string(s: *mut c_char);
 }
 

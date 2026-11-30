@@ -186,6 +186,52 @@ extern "C" char* convoy_merge_migration_steps_json(const char* steps_json) {
   }
 }
 
+extern "C" char* convoy_schema_version_status_json(convoy_engine* engine,
+                                                    const char* catalog_json,
+                                                    const char* document_json) {
+  if (!engine || !catalog_json || !document_json) {
+    return dup_cstr(envelope_error("null engine, catalog, or document").dump());
+  }
+  try {
+    const convoy::Json catalog = convoy::Json::parse(catalog_json);
+    const convoy::Json document = convoy::Json::parse(document_json);
+    auto steps_r = convoy::migrations_steps_array(catalog);
+    if (steps_r.isError()) {
+      return encode_result<convoy::Json>(convoy::Error(steps_r.error().message));
+    }
+    const convoy::Json& steps = steps_r.value();
+    auto kind_r = convoy::version::migration_chain_kind(steps);
+    if (kind_r.isError()) {
+      return encode_result<convoy::Json>(convoy::Error(kind_r.error().message));
+    }
+    const std::string& version_path = engine->engine.version_path();
+    auto doc_v_r = convoy::read_document_version(document, version_path, kind_r.value());
+    if (doc_v_r.isError()) {
+      return encode_result<convoy::Json>(convoy::Error(doc_v_r.error().message));
+    }
+    auto latest_r = convoy::chain_latest_version(steps);
+    if (latest_r.isError()) {
+      return encode_result<convoy::Json>(convoy::Error(latest_r.error().message));
+    }
+    const convoy::Version& doc_v = doc_v_r.value();
+    const convoy::Version& latest = latest_r.value();
+    if (convoy::version::assert_same_repr(doc_v, latest).isError()) {
+      return encode_result<convoy::Json>(
+          convoy::Error(convoy::version::assert_same_repr(doc_v, latest).error().message));
+    }
+    if (doc_v.compare(latest) > 0) {
+      return dup_cstr(
+          envelope_error("document schema version " + doc_v.to_string() +
+                         " is newer than catalog supports (latest " + latest.to_string() + ")")
+              .dump());
+    }
+    convoy::Json info{{"document", doc_v.to_json()}, {"latest", latest.to_json()}};
+    return encode_result<convoy::Json>(convoy::Ok(std::move(info)));
+  } catch (const std::exception& e) {
+    return dup_cstr(envelope_error(std::string("JSON parse error: ") + e.what()).dump());
+  }
+}
+
 extern "C" char* convoy_migrations_steps_array_json(const char* catalog_json) {
   if (!catalog_json) {
     return dup_cstr(envelope_error("null catalog").dump());

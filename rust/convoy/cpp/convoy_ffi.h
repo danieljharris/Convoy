@@ -43,6 +43,13 @@ char* convoy_engine_migrate_atomic_str(
 char* convoy_merge_migration_steps_json(const char* steps_json);
 char* convoy_migrations_steps_array_json(const char* catalog_json);
 
+/**
+ * Compare document schema version (engine version_path) to catalog latest.
+ * Envelope error when document is newer than the catalog supports.
+ */
+char* convoy_schema_version_status_json(convoy_engine* engine, const char* catalog_json,
+                                        const char* document_json);
+
 void convoy_free_string(char* s);
 
 #ifdef __cplusplus

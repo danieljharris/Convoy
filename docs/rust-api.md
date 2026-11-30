@@ -25,3 +25,7 @@ let output = engine.migrate_atomic(&input, &catalog, MigrateOptions::default())?
 - `migrate_atomic_with_warnings` / `validate_with_warnings` — return `MigrateOutcome<T>` with `warnings: Vec<String>` from C++ `Result` warn paths.
 
 Custom handlers are Rust closures stored in a process-local registry; C++ `custom` ops call back into Rust via `convoy_invoke_rust_handler`.
+
+## Typed config loading
+
+[`ConfigLoader`](rust-config-loader.md) — migrate → deserialize → validate, with default schema pointer `/schemaVersion`, optional atomic file persist, and upload/startup entry points (`load_from_bytes`, `load_from_path_or_default`).
